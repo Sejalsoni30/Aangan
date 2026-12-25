@@ -1,36 +1,130 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Aangan (आँगन) — A Voice Bridge That Gets Families Calling Each Other
 
-## Getting Started
+Entry for the **Sarvam Year-End Hackathon** (*Call Family More* track).
 
-First, run the development server:
+> **Live App**: _Deploy on Vercel and add live URL here_  
+> **Demo Video**: _Add 2-minute walkthrough video link here_  
+> **Source Repo**: https://github.com/Sejalsoni30/Aangan
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+---
+
+## The Problem
+
+Multigenerational Indian families drift out of calling habit—not because they stop caring, but because elders prefer speaking in their mother tongue while younger relatives switch languages and miss the small day-to-day updates (*knee pain, a low medicine strip, Friday's clinic visit, a train booking*) that spark a real phone call.
+
+**Aangan** bridges the courtyard across languages without requiring elders to learn menus or logins:
+
+1. **Elders** get a high-contrast two-button link (`/e/[token]`): one huge **Record** button, one huge **Listen** button, spoken help, and a camera **Read paper / bill** helper.
+2. **Family members** (`/m/[token]` & `/c/[token]`) hear every note translated and spoken in their own language, see **grounded life threads** extracted from voice notes, and get a **"Call Nani today"** card ranked by urgency—with *why* and *3 things to ask*, a tap-to-call `tel:` button, and one-tap **Done** / voice **Dictate recap** after the call.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart TD
+    Elder["Elder Screen (/e/token)<br/>2 huge buttons + Photo scan"] -->|WebM / MP4 <=30s| API["Next.js App Router API (/api/*)"]
+    Member["Family Courtyard (/c/token, /m/token)<br/>Call Nani today + Threads + Dictate"] -->|Audio / Text / Photo| API
+    API -->|POST /speech-to-text saaras:v4| Saaras["Sarvam Saaras v4<br/>Code-mixed STT + keyterms"]
+    Saaras --> Translate["Sarvam Mayura / Sarvam-Translate<br/>POST /translate"]
+    Translate --> Bulbul["Sarvam Bulbul v4 Flash<br/>POST /text-to-speech MP3 cache"]
+    Saaras --> LLM["Sarvam 105B<br/>POST /v2/chat/completions tool calling"]
+    LLM --> Prism["Sarvam Prism<br/>POST /v2/systemone urgency probability"]
+    API -->|POST /doc-ai/v1/job/extract| DocAI["Sarvam Document AI<br/>sarvam-vision-v1"]
+    API -->|POST /v2/dictate| Dictate["Sarvam Dictate<br/>Post-call voice recap"]
+    API <--> Supabase["Supabase Postgres + Private Storage (aangan-media)"]
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+---
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Sarvam AI Stack & File Mapping
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Every Sarvam call runs strictly **server-side** using `SARVAM_API_KEY` (`api-subscription-key` header) via the official `sarvamai` SDK. Deprecated models (`sarvam-30b`, `sarvam-m`, `saarika:v2.5`, `saaras:v2.5`) and the legacy `/doc-digitization/job/v1` API are not used anywhere.
 
-## Learn More
+| Sarvam Product | Model / Endpoint | Purpose in Aangan | Calling File |
+|---|---|---|---|
+| **Saaras v4 (STT)** | `saaras:v4` · `POST /speech-to-text` | Transcribe <=30s family voice notes in code-mixed speech with family-name `keyterms` | [`src/lib/sarvam/saaras.ts`](src/lib/sarvam/saaras.ts) |
+| **Mayura & Sarvam-Translate** | `mayura:v1` / `sarvam-translate:v1` · `POST /translate` | Translate notes & document readbacks (`mayura:v1` for English ↔ Indic colloquial; `sarvam-translate:v1` for Indic ↔ Indic) | [`src/lib/sarvam/translate.ts`](src/lib/sarvam/translate.ts) |
+| **Bulbul v4 Flash (TTS)** | `bulbul:v4-flash` · `POST /text-to-speech` | Synthesize cached MP3 audio per `(note_id, language_code)` with verified v4 persona IDs | [`src/lib/sarvam/tts.ts`](src/lib/sarvam/tts.ts) |
+| **Sarvam 105B** | `sarvam-105b` · `POST /v2/chat/completions` | Tool calling to extract grounded threads (`health`, `event`, `worry`, `request`, `good_news`) + generate "3 things to ask" | [`src/lib/sarvam/threads.ts`](src/lib/sarvam/threads.ts) |
+| **Sarvam Prism (Decisions)** | `sarvam-prism` · `POST /v2/systemone` | Calibrated `noul` probability & urgency `score` to rank who to call first | [`src/lib/sarvam/prism.ts`](src/lib/sarvam/prism.ts) |
+| **Document AI** | `sarvam-vision-v1` · `POST /doc-ai/v1/job/extract` | Parse elder photos of bills, letters, and prescriptions; read back strictly what is printed + family/doctor confirmation disclaimer | [`src/lib/sarvam/doc-ai.ts`](src/lib/sarvam/doc-ai.ts) |
+| **Dictate** | `POST /v2/dictate` | Clean post-call voice recaps with family vocabulary & structured thread close/follow-up updates | [`src/lib/sarvam/dictate.ts`](src/lib/sarvam/dictate.ts) |
 
-To learn more about Next.js, take a look at the following resources:
+---
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Languages
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+UI strings (`src/lib/i18n/strings.ts`), Saaras STT, Mayura / Sarvam-Translate, and Bulbul v4 Flash persona IDs (`src/lib/languages.ts`) cover 11 languages:
 
-## Deploy on Vercel
+- **Hindi** (`hi-IN`), **English** (`en-IN`), **Bengali** (`bn-IN`), **Tamil** (`ta-IN`), **Telugu** (`te-IN`), **Marathi** (`mr-IN`), **Gujarati** (`gu-IN`), **Kannada** (`kn-IN`), **Malayalam** (`ml-IN`), **Punjabi** (`pa-IN`), **Odia** (`od-IN` on STT/TTS/Translate/DocAI, `or-IN` on Dictate & Bulbul speaker IDs).
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Run the live end-to-end verification script (once `SARVAM_API_KEY` is configured in `.env.local`):
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npm run test:languages
+```
+
+*(Only claim languages as live-tested after running `npm run test:languages` against your key and observing all 11 `[PASS]` rows.)*
+
+---
+
+## Setup & Deployment
+
+### 1. Environment variables
+
+Copy `.env.example` to `.env.local` (never commit `.env.local`):
+
+```env
+SARVAM_API_KEY=your_sarvam_key
+NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key
+SUPABASE_STORAGE_BUCKET=aangan-media
+```
+
+### 2. Database & Private Storage
+
+Run [`supabase/migrations/001_initial_schema.sql`](supabase/migrations/001_initial_schema.sql) in the Supabase SQL Editor (creates all tables with RLS enabled and the private `aangan-media` bucket).
+
+### 3. Pre-generate Demo Audio (optional, recommended before judging)
+
+```bash
+npm run seed:demo-audio
+```
+
+This generates static MP3 clips in `public/demo-audio/` for the synthetic **Kapoor Family Courtyard** so judges hear instant playback on "Try the demo family" (otherwise audio is synthesized via Bulbul v4 on first listen and cached in Supabase Storage).
+
+### 4. Run locally
+
+```bash
+npm install
+npm run dev
+```
+
+Open `http://localhost:3000`.
+
+### 5. Deploy on Vercel
+
+1. Push to GitHub and import the repository in Vercel.
+2. Add `SARVAM_API_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_STORAGE_BUCKET` as **Secret** environment variables in Vercel Project Settings.
+3. Deploy.
+
+---
+
+## Reliability & Safety
+
+- **Unguessable token links**: Coordinator (`/c/[token]`), Member (`/m/[token]`), and Elder (`/e/[token]`) routes hash tokens with SHA-256; Supabase RLS blocks anonymous client queries.
+- **Rate limiting**: Public routes (`/api/stt`, `/api/notes`, `/api/demo`, `/api/courtyards`, `/api/documents`, `/api/dictate`) enforce per-IP sliding-window limits.
+- **Browser audio compatibility**: `MediaRecorder` negotiates `audio/webm;codecs=opus` -> `audio/webm` -> `audio/mp4` -> `audio/ogg` and normalizes MIME headers server-side.
+- **Typed fallback & retries**: Plain-language errors with one-tap retry, plus a typed-text note input if microphone permission is denied.
+- **Document AI safety**: Strictly reads printed text without medical diagnosis and displays/speaks *"Please confirm with a doctor or family."*
+- **Deletion**: Individual notes and entire courtyards can be permanently deleted, removing both Postgres rows and private Storage objects.
+
+---
+
+## Known Limitations
+
+- **30-second voice clip cap**: Saaras v4 synchronous REST (`POST /speech-to-text`) and Dictate clip (`POST /v2/dictate`) cap recordings at 30 seconds; the UI auto-stops cleanly at 29.5s. Longer audio would require the async Batch / Job APIs.
+- **Document AI latency**: Sarvam Document AI runs asynchronously and polls every ~3.5 seconds, typically taking 5–20 seconds depending on image resolution.
+- **SDK type lag on Dec 2026 voices**: `sarvamai@1.1.25` omits newer Dec 2026 v4 speaker literals from its TypeScript union (landing in `1.1.26`), so `src/lib/sarvam/tts.ts` casts validated OpenAPI speaker IDs cleanly.
+- **Rate limiter scope**: The built-in sliding-window limiter is in-memory per serverless instance; for high-traffic production, swap `src/lib/rate-limit.ts` to Upstash Redis (`@upstash/ratelimit`).

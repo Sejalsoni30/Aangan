@@ -1,0 +1,305 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { getUiStrings } from "@/lib/i18n/strings";
+import { AANGAN_LANGUAGES } from "@/lib/languages";
+
+const MAX_RECORD_SECONDS = 30;
+const AUTO_STOP_MS = 29500;
+
+export function pickSupportedRecorderMime(): string | undefined {
+  if (typeof window === "undefined" || typeof MediaRecorder === "undefined") {
+    return undefined;
+  }
+  const candidates = [
+    "audio/webm;codecs=opus",
+    "audio/webm",
+    "audio/mp4",
+    "audio/ogg;codecs=opus",
+    "audio/ogg",
+  ];
+  return candidates.find((type) => MediaRecorder.isTypeSupported(type));
+}
+
+export function extensionForMime(mimeType: string): string {
+  const lower = mimeType.toLowerCase();
+  if (lower.includes("mp4")) return "mp4";
+  if (lower.includes("ogg")) return "ogg";
+  if (lower.includes("wav")) return "wav";
+  if (lower.includes("mpeg") || lower.includes("mp3")) return "mp3";
+  return "webm";
+}
+
+interface VoiceRecorderProps {
+  token: string;
+  defaultLanguage: string;
+  onSubmitted: () => void | Promise<void>;
+  compact?: boolean;
+}
+
+export function VoiceRecorder({
+  token,
+  defaultLanguage,
+  onSubmitted,
+  compact = false,
+}: VoiceRecorderProps) {
+  const ui = getUiStrings(defaultLanguage);
+  const [languageOverride, setLanguageOverride] = useState<string | null>(null);
+  const languageCode = languageOverride ?? defaultLanguage;
+  const [status, setStatus] = useState<"idle" | "recording" | "uploading" | "error">("idle");
+  const [elapsed, setElapsed] = useState(0);
+  const [lastFile, setLastFile] = useState<File | null>(null);
+  const [lastDuration, setLastDuration] = useState<number>(0);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [micDenied, setMicDenied] = useState(false);
+  const [typedNote, setTypedNote] = useState("");
+
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const chunksRef = useRef<BlobPart[]>([]);
+  const timerRef = useRef<number | null>(null);
+  const stopTimeoutRef = useRef<number | null>(null);
+  const startedAtRef = useRef<number>(0);
+
+  const clearTimers = useCallback(() => {
+    if (timerRef.current !== null) {
+      window.clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    if (stopTimeoutRef.current !== null) {
+      window.clearTimeout(stopTimeoutRef.current);
+      stopTimeoutRef.current = null;
+    }
+  }, []);
+
+  const stopTracks = useCallback(() => {
+    if (streamRef.current) {
+      for (const track of streamRef.current.getTracks()) {
+        track.stop();
+      }
+      streamRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearTimers();
+      stopTracks();
+    };
+  }, [clearTimers, stopTracks]);
+
+  const sendPayload = useCallback(
+    async (opts: { file?: File; duration?: number; text?: string }) => {
+      setStatus("uploading");
+      setErrorMessage(null);
+
+      try {
+        const body = new FormData();
+        body.append("token", token);
+        body.append("language_code", languageCode);
+
+        if (opts.file) {
+          body.append("file", opts.file, opts.file.name);
+          if (opts.duration) {
+            body.append("duration_seconds", String(Math.round(opts.duration)));
+          }
+        } else if (opts.text) {
+          body.append("text", opts.text);
+        }
+
+        const res = await fetch("/api/notes", { method: "POST", body });
+        const payload = (await res.json()) as { error?: string };
+
+        if (!res.ok) {
+          setStatus("error");
+          setErrorMessage(payload.error ?? "Could not send your note. Please try again.");
+          return;
+        }
+
+        setLastFile(null);
+        setTypedNote("");
+        setStatus("idle");
+        await onSubmitted();
+      } catch {
+        setStatus("error");
+        setErrorMessage("Network hiccup while sending note. Tap Retry to send again.");
+      }
+    },
+    [languageCode, onSubmitted, token]
+  );
+
+  const stopRecording = useCallback(() => {
+    clearTimers();
+    const rec = recorderRef.current;
+    if (rec && rec.state !== "inactive") {
+      rec.stop();
+    } else {
+      stopTracks();
+    }
+  }, [clearTimers, stopTracks]);
+
+  const startRecording = useCallback(async () => {
+    setErrorMessage(null);
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof MediaRecorder === "undefined"
+    ) {
+      setMicDenied(true);
+      setStatus("error");
+      setErrorMessage("Microphone unavailable in this browser. Type your message below.");
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
+      setMicDenied(false);
+
+      const mime = pickSupportedRecorderMime();
+      const rec = mime
+        ? new MediaRecorder(stream, { mimeType: mime })
+        : new MediaRecorder(stream);
+
+      chunksRef.current = [];
+      recorderRef.current = rec;
+
+      rec.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) chunksRef.current.push(e.data);
+      };
+
+      rec.onstop = () => {
+        clearTimers();
+        stopTracks();
+        const duration = Math.max(1, (Date.now() - startedAtRef.current) / 1000);
+        const finalMime = rec.mimeType || mime || "audio/webm";
+        const blob = new Blob(chunksRef.current, { type: finalMime });
+        chunksRef.current = [];
+
+        if (blob.size === 0) {
+          setStatus("error");
+          setErrorMessage("Recording was empty. Speak for at least a second and try again.");
+          return;
+        }
+
+        const ext = extensionForMime(finalMime);
+        const file = new File([blob], `family-note.${ext}`, { type: finalMime });
+        setLastFile(file);
+        setLastDuration(duration);
+        void sendPayload({ file, duration });
+      };
+
+      startedAtRef.current = Date.now();
+      setElapsed(0);
+      setStatus("recording");
+      rec.start(250);
+
+      timerRef.current = window.setInterval(() => {
+        setElapsed(
+          Math.min(MAX_RECORD_SECONDS, (Date.now() - startedAtRef.current) / 1000)
+        );
+      }, 100);
+
+      stopTimeoutRef.current = window.setTimeout(stopRecording, AUTO_STOP_MS);
+    } catch {
+      clearTimers();
+      stopTracks();
+      setMicDenied(true);
+      setStatus("error");
+      setErrorMessage(ui.micDeniedHint);
+    }
+  }, [clearTimers, sendPayload, stopRecording, stopTracks, ui.micDeniedHint]);
+
+  const handleTextSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = typedNote.trim();
+    if (!cleaned) return;
+    void sendPayload({ text: cleaned });
+  };
+
+  const isRecording = status === "recording";
+  const isBusy = status === "uploading";
+
+  return (
+    <div className="rounded-3xl border border-[#E7DFD1] bg-white p-5 shadow-sm sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="text-sm font-semibold text-[#44403C]">
+          {isRecording
+            ? `Recording ${elapsed.toFixed(1)}s / ${MAX_RECORD_SECONDS}s`
+            : isBusy
+              ? ui.loadingLabel
+              : "Leave a voice note (max 30s)"}
+        </span>
+        <select
+          aria-label="Spoken language"
+          value={languageCode}
+          onChange={(e) => setLanguageOverride(e.target.value)}
+          disabled={isRecording || isBusy}
+          className="min-h-10 rounded-xl border border-[#D6CEC0] bg-[#FAF6EE] px-3 text-sm text-[#1C1917]"
+        >
+          {AANGAN_LANGUAGES.map((lang) => (
+            <option key={lang.code} value={lang.code}>
+              {lang.label} ({lang.nativeLabel})
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className={`mt-4 flex flex-col items-center gap-3 ${compact ? "py-1" : "py-2"}`}>
+        <button
+          type="button"
+          onClick={isRecording ? stopRecording : startRecording}
+          disabled={isBusy}
+          className={`flex min-h-16 w-full items-center justify-center gap-3 rounded-2xl px-6 text-lg font-bold text-white shadow transition-transform active:scale-[0.99] disabled:opacity-60 ${
+            isRecording
+              ? "bg-[#B91C1C] hover:bg-[#991B1B]"
+              : "bg-[#C9532D] hover:bg-[#A63F1E]"
+          }`}
+        >
+          <span
+            className={`h-3.5 w-3.5 rounded-full ${
+              isRecording ? "animate-pulse bg-white" : "bg-[#FDE68A]"
+            }`}
+          />
+          {isRecording ? ui.stopButton : isBusy ? ui.loadingLabel : ui.recordButton}
+        </button>
+
+        {errorMessage && (
+          <div
+            role="alert"
+            className="flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
+          >
+            <span>{errorMessage}</span>
+            {lastFile && (
+              <button
+                type="button"
+                onClick={() => void sendPayload({ file: lastFile, duration: lastDuration })}
+                className="rounded-lg bg-red-700 px-3 py-1.5 font-semibold text-white hover:bg-red-800"
+              >
+                {ui.retryLabel}
+              </button>
+            )}
+          </div>
+        )}
+
+        <form onSubmit={handleTextSubmit} className="mt-1 flex w-full gap-2">
+          <input
+            type="text"
+            value={typedNote}
+            onChange={(e) => setTypedNote(e.target.value)}
+            disabled={isBusy || isRecording}
+            placeholder={micDenied ? ui.micDeniedHint : ui.typeInsteadLabel}
+            className="min-h-11 flex-1 rounded-xl border border-[#D6CEC0] bg-[#FAF6EE] px-3.5 text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[#C9532D] focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={isBusy || isRecording || !typedNote.trim()}
+            className="min-h-11 rounded-xl border border-[#C9532D] px-4 text-sm font-semibold text-[#C9532D] hover:bg-[#C9532D] hover:text-white disabled:opacity-40"
+          >
+            {ui.sendTextNote}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}

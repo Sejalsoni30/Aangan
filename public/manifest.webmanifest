@@ -1,0 +1,18 @@
+{
+  "name": "Aangan — Family Voice Bridge",
+  "short_name": "Aangan",
+  "description": "Hear your family in your own language and know why to call today.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAF6EE",
+  "theme_color": "#C9532D",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
