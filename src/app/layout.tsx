@@ -21,13 +21,13 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#FAF6EE",
+  themeColor: "#FAF9F6",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className="h-full antialiased">
-      <body className="min-h-full bg-[#FAF6EE] text-[#1C1917] font-sans flex flex-col">
+      <body className="min-h-full bg-[#FAF9F6] text-[#141413] font-sans flex flex-col selection:bg-[#C84B24]/15 selection:text-[#141413]">
         <PwaRegister />
         {children}
       </body>

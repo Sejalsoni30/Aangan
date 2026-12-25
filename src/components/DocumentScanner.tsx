@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { CameraIcon, PlayIcon } from "@/components/Icons";
 import { getUiStrings } from "@/lib/i18n/strings";
 import type { DocumentRow } from "@/lib/types";
 
@@ -12,9 +13,6 @@ interface DocumentScannerProps {
   elderMode?: boolean;
 }
 
-/**
- * Downscale large phone camera photos in browser so slow 3G/4G connections upload quickly.
- */
 async function compressImageIfNeeded(file: File): Promise<File> {
   if (!file.type.startsWith("image/") || file.size <= 750 * 1024) {
     return file;
@@ -79,9 +77,7 @@ export function DocumentScanner({
   );
 
   useEffect(() => {
-    if (!displayedDoc || !polling) {
-      return;
-    }
+    if (!displayedDoc || !polling) return;
 
     const docId = displayedDoc.id;
     const interval = window.setInterval(async () => {
@@ -91,11 +87,9 @@ export function DocumentScanner({
         );
         if (!res.ok) return;
         const data = (await res.json()) as { document?: DocumentRow };
-        if (data.document) {
-          setActiveDoc(data.document);
-        }
+        if (data.document) setActiveDoc(data.document);
       } catch {
-        // retry on next interval
+        // retry next tick
       }
     }, 3500);
 
@@ -132,9 +126,7 @@ export function DocumentScanner({
 
   const playReadback = () => {
     if (!displayedDoc?.readback_audio_path) return;
-    if (audioRef.current) {
-      audioRef.current.pause();
-    }
+    if (audioRef.current) audioRef.current.pause();
     const audio = new Audio(
       `/api/documents/${displayedDoc.id}/audio?token=${encodeURIComponent(token)}`
     );
@@ -169,15 +161,18 @@ export function DocumentScanner({
 
   return (
     <section
-      className={`rounded-3xl border border-[#E7DFD1] bg-white shadow-sm ${
-        elderMode ? "p-6" : "p-5"
+      className={`rounded-2xl bg-white ${
+        elderMode
+          ? "border-2 border-[#141413] p-5"
+          : "border border-[#E6E2DA] p-5"
       }`}
     >
       <label
-        className={`flex cursor-pointer items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-[#C9532D] bg-[#FFF8F3] font-bold text-[#A63F1E] transition-colors hover:bg-[#FCECE2] ${
-          elderMode ? "min-h-20 px-6 text-xl" : "min-h-14 px-5 text-base"
+        className={`flex cursor-pointer items-center justify-center gap-3 rounded-xl border border-dashed border-[#C84B24] bg-[#FAF9F6] font-semibold text-[#C84B24] transition-colors hover:bg-[#F2EFE9] ${
+          elderMode ? "min-h-18 px-5 text-lg" : "min-h-12 px-4 text-sm"
         }`}
       >
+        <CameraIcon className={elderMode ? "h-6 w-6" : "h-4 w-4"} />
         <span>
           {submitting || polling ? ui.loadingLabel : ui.readPaperButton}
         </span>
@@ -192,46 +187,49 @@ export function DocumentScanner({
       </label>
 
       {error && (
-        <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>
+        <p className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-900">
+          {error}
+        </p>
       )}
 
       {displayedDoc && (
-        <div className="mt-4 rounded-2xl bg-[#FAF6EE] p-4">
+        <div className="mt-4 border-t border-[#E6E2DA] pt-4">
           {polling ? (
-            <p className="text-base font-medium text-[#57534E]">
+            <p className="text-sm text-[#6B6862]">
               Reading your paper with Sarvam Document AI…
             </p>
           ) : displayedDoc.status === "failed" || displayedDoc.status === "rejected" ? (
-            <p className="text-sm text-red-800">
+            <p className="text-xs text-red-700">
               Could not read that photo clearly. Please take a brighter photo.
             </p>
           ) : (
             <>
               <p
-                className={`leading-relaxed text-[#1C1917] ${
-                  elderMode ? "text-xl font-medium" : "text-base"
+                className={`leading-relaxed text-[#141413] ${
+                  elderMode ? "text-xl font-medium" : "text-sm"
                 }`}
               >
                 {displayedDoc.readback_text}
               </p>
 
-              <p className="mt-2 rounded-lg bg-amber-100 px-3 py-2 text-sm font-bold text-amber-950">
+              <p className="mt-3 rounded-lg bg-[#F2EFE9] px-3 py-2 text-xs font-semibold text-[#141413]">
                 {ui.confirmDisclaimer}
               </p>
 
-              <div className="mt-4 flex flex-wrap gap-3">
+              <div className="mt-4 flex flex-wrap gap-2.5">
                 {displayedDoc.readback_audio_path && (
                   <button
                     type="button"
                     onClick={playReadback}
-                    className="min-h-12 rounded-xl bg-[#1D6F42] px-5 text-base font-bold text-white hover:bg-[#165733]"
+                    className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#1E6B43] px-4 text-sm font-semibold text-white hover:bg-[#175434]"
                   >
-                    {ui.listenButton}
+                    <PlayIcon className="h-3.5 w-3.5" />
+                    <span>{ui.listenButton}</span>
                   </button>
                 )}
 
                 {displayedDoc.shared_thread_id ? (
-                  <span className="inline-flex min-h-12 items-center rounded-xl bg-emerald-100 px-4 text-sm font-bold text-emerald-900">
+                  <span className="inline-flex h-11 items-center rounded-xl bg-[#F3FAF5] px-4 text-xs font-semibold text-[#1E6B43]">
                     {ui.sentToFamilyLabel}
                   </span>
                 ) : (
@@ -239,7 +237,7 @@ export function DocumentScanner({
                     type="button"
                     onClick={() => void handleShareToFamily()}
                     disabled={sharing}
-                    className="min-h-12 rounded-xl bg-[#C9532D] px-5 text-base font-bold text-white hover:bg-[#A63F1E] disabled:opacity-60"
+                    className="h-11 rounded-xl bg-[#C84B24] px-4 text-sm font-semibold text-white hover:bg-[#A93B18] disabled:opacity-60"
                   >
                     {sharing ? ui.loadingLabel : ui.sendToFamilyButton}
                   </button>

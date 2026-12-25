@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DocumentScanner } from "@/components/DocumentScanner";
+import { MicIcon, PauseIcon, PlayIcon, StopIcon, VolumeIcon } from "@/components/Icons";
 import {
   extensionForMime,
   pickSupportedRecorderMime,
@@ -128,9 +129,7 @@ export function ElderView({ token }: ElderViewProps) {
       return;
     }
 
-    if (audioRef.current) {
-      audioRef.current.pause();
-    }
+    if (audioRef.current) audioRef.current.pause();
 
     const audio = new Audio(
       `/api/audio/${latestFamilyNote.rendition.id}?token=${encodeURIComponent(token)}&slow=1`
@@ -254,12 +253,12 @@ export function ElderView({ token }: ElderViewProps) {
 
   if (loadError) {
     return (
-      <main className="mx-auto flex min-h-screen w-full max-w-lg flex-col justify-center bg-[#FFFDF9] px-5 py-8 text-[#14110F]">
+      <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center bg-[#FAF9F6] px-5 py-8 text-[#141413]">
         <p className="text-2xl font-bold">{loadError}</p>
         <button
           type="button"
           onClick={() => void fetchSnapshot()}
-          className="mt-6 min-h-16 rounded-2xl bg-[#14110F] px-6 text-xl font-bold text-white"
+          className="mt-6 min-h-16 rounded-2xl bg-[#141413] px-6 text-xl font-bold text-white"
         >
           {ui.retryLabel}
         </button>
@@ -269,51 +268,54 @@ export function ElderView({ token }: ElderViewProps) {
 
   if (!snapshot) {
     return (
-      <main className="mx-auto flex min-h-screen w-full max-w-lg flex-col items-center justify-center bg-[#FFFDF9] px-5 text-[#14110F]">
-        <p className="text-2xl font-bold">Loading…</p>
+      <main className="mx-auto flex min-h-screen w-full max-w-md flex-col items-center justify-center bg-[#FAF9F6] px-5 text-[#141413]">
+        <p className="text-xl font-semibold">Loading…</p>
       </main>
     );
   }
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-lg flex-col gap-6 bg-[#FFFDF9] px-4 py-6 text-[#14110F]">
-      {/* Simple greeting & spoken help button — NO menus */}
-      <header className="rounded-3xl border-2 border-[#14110F] bg-white p-5">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-sm font-bold uppercase tracking-wider text-[#57534E]">
-              {ui.appName}
-            </p>
-            <h1 className="text-3xl font-extrabold leading-tight">
-              {snapshot.viewer.name}
-            </h1>
-          </div>
-          <button
-            type="button"
-            onClick={speakInstructions}
-            className="min-h-14 rounded-2xl border-2 border-[#14110F] bg-[#FAF6EE] px-4 text-base font-bold"
-          >
-            🔊 Help
-          </button>
+    <main className="mx-auto flex min-h-screen w-full max-w-md flex-col gap-5 bg-[#FAF9F6] px-4 py-6 text-[#141413]">
+      {/* Minimalist high-contrast elder header — zero menus */}
+      <header className="flex items-center justify-between border-b-2 border-[#141413] pb-4">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#6B6862]">
+            {ui.appName}
+          </p>
+          <h1 className="mt-0.5 text-3xl font-bold tracking-tight">
+            {snapshot.viewer.name}
+          </h1>
         </div>
-        <p className="mt-2 text-lg font-medium text-[#292524]">
-          {ui.elderSubtitle}
-        </p>
+        <button
+          type="button"
+          onClick={speakInstructions}
+          aria-label="Speak instructions"
+          className="flex h-14 items-center gap-2 rounded-2xl border-2 border-[#141413] bg-white px-4 text-base font-bold active:scale-[0.98]"
+        >
+          <VolumeIcon className="h-5 w-5" />
+          <span>Help</span>
+        </button>
       </header>
+
+      <p className="text-lg font-medium leading-snug text-[#262523]">
+        {ui.elderSubtitle}
+      </p>
 
       {/* HUGE RECORD BUTTON */}
       <button
         type="button"
         onClick={recordState === "recording" ? stopRecording : () => void startRecording()}
         disabled={recordState === "sending"}
-        className={`flex min-h-40 w-full flex-col items-center justify-center gap-2 rounded-3xl border-4 border-[#14110F] px-6 py-6 text-center text-white shadow-lg active:scale-[0.99] disabled:opacity-60 ${
-          recordState === "recording" ? "bg-[#B91C1C]" : "bg-[#C9532D]"
+        className={`flex min-h-40 w-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-[#141413] px-6 py-6 text-center text-white transition-colors active:scale-[0.99] disabled:opacity-60 ${
+          recordState === "recording" ? "bg-[#B91C1C]" : "bg-[#C84B24]"
         }`}
       >
-        <span className="text-4xl" aria-hidden="true">
-          {recordState === "recording" ? "⏹" : "🎙️"}
-        </span>
-        <span className="text-3xl font-extrabold leading-tight">
+        {recordState === "recording" ? (
+          <StopIcon className="h-10 w-10" />
+        ) : (
+          <MicIcon className="h-10 w-10" />
+        )}
+        <span className="text-2xl font-bold leading-tight">
           {recordState === "recording"
             ? ui.stopButton
             : recordState === "sending"
@@ -321,18 +323,20 @@ export function ElderView({ token }: ElderViewProps) {
               : ui.recordButton}
         </span>
         {recordState === "recording" && (
-          <span className="text-xl font-bold">{recordSeconds.toFixed(0)}s / 30s</span>
+          <span className="font-mono text-lg font-semibold">
+            {recordSeconds.toFixed(0)}s / 30s
+          </span>
         )}
       </button>
 
       {recordState === "sent" && (
-        <p className="rounded-2xl border-2 border-[#1D6F42] bg-[#ECFDF3] p-4 text-center text-xl font-bold text-[#14281D]">
-          ✓ {ui.sentToFamilyLabel}
+        <p className="rounded-2xl border-2 border-[#1E6B43] bg-[#F3FAF5] p-4 text-center text-lg font-bold text-[#14281D]">
+          {ui.sentToFamilyLabel}
         </p>
       )}
 
       {recordError && (
-        <p className="rounded-2xl border-2 border-red-800 bg-red-50 p-4 text-lg font-bold text-red-950">
+        <p className="rounded-2xl border-2 border-red-800 bg-red-50 p-4 text-base font-bold text-red-950">
           {recordError}
         </p>
       )}
@@ -343,18 +347,18 @@ export function ElderView({ token }: ElderViewProps) {
             e.preventDefault();
             if (typedText.trim()) void uploadRecording({ text: typedText.trim() });
           }}
-          className="flex flex-col gap-3 rounded-2xl border-2 border-[#14110F] bg-white p-4"
+          className="flex flex-col gap-3 rounded-2xl border-2 border-[#141413] bg-white p-4"
         >
           <input
             type="text"
             value={typedText}
             onChange={(e) => setTypedText(e.target.value)}
             placeholder={ui.micDeniedHint}
-            className="min-h-14 rounded-xl border-2 border-[#14110F] px-4 text-lg"
+            className="min-h-14 rounded-xl border-2 border-[#141413] px-4 text-lg"
           />
           <button
             type="submit"
-            className="min-h-14 rounded-xl bg-[#C9532D] text-xl font-bold text-white"
+            className="min-h-14 rounded-xl bg-[#C84B24] text-lg font-bold text-white"
           >
             {ui.sendTextNote}
           </button>
@@ -365,39 +369,40 @@ export function ElderView({ token }: ElderViewProps) {
       <button
         type="button"
         onClick={() => void handlePlayLatest()}
-        className="flex min-h-40 w-full flex-col items-center justify-center gap-2 rounded-3xl border-4 border-[#14110F] bg-[#1D6F42] px-6 py-6 text-center text-white shadow-lg active:scale-[0.99]"
+        className="flex min-h-40 w-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-[#141413] bg-[#1E6B43] px-6 py-6 text-center text-white transition-colors active:scale-[0.99]"
       >
-        <span className="text-4xl" aria-hidden="true">
-          {playingLatest ? "⏸" : "▶"}
-        </span>
-        <span className="text-3xl font-extrabold leading-tight">
+        {playingLatest ? (
+          <PauseIcon className="h-10 w-10" />
+        ) : (
+          <PlayIcon className="h-10 w-10" />
+        )}
+        <span className="text-2xl font-bold leading-tight">
           {playingLatest ? ui.stopButton : ui.playLatestButton}
         </span>
         {latestFamilyNote && (
-          <span className="text-lg font-semibold text-emerald-100">
+          <span className="text-base font-medium text-emerald-100">
             {latestFamilyNote.author_name} ({latestFamilyNote.author_relation})
           </span>
         )}
       </button>
 
       {playError && (
-        <p className="rounded-xl bg-amber-100 p-3 text-center text-base font-bold text-amber-950">
+        <p className="rounded-xl bg-[#F2EFE9] p-3 text-center text-base font-bold text-[#141413]">
           {playError}
         </p>
       )}
 
       {latestFamilyNote && (
-        <section className="rounded-3xl border-2 border-[#14110F] bg-white p-5">
-          <p className="text-sm font-bold uppercase tracking-wide text-[#57534E]">
+        <section className="rounded-2xl border-2 border-[#141413] bg-white p-5">
+          <p className="text-xs font-bold uppercase tracking-wider text-[#6B6862]">
             {latestFamilyNote.author_name}
           </p>
-          <p className="mt-2 text-2xl font-bold leading-snug text-[#14110F]">
+          <p className="mt-2 text-xl font-semibold leading-snug text-[#141413]">
             {latestFamilyNote.rendition?.translated_text ?? latestFamilyNote.raw_transcript}
           </p>
         </section>
       )}
 
-      {/* Simple Document AI paper/prescription reader */}
       <DocumentScanner
         token={token}
         languageCode={langCode}

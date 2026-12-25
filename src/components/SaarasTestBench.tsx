@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { MicIcon, StopIcon } from "@/components/Icons";
 import { AANGAN_LANGUAGES, getLanguageDisplayName, type SttMode } from "@/lib/languages";
 
 const MAX_RECORD_SECONDS = 30;
@@ -20,7 +21,6 @@ interface SttErrorResponse {
   error?: string;
   code?: string;
   retryable?: boolean;
-  request_id?: string | null;
 }
 
 function pickSupportedRecorderMime(): string | undefined {
@@ -46,12 +46,6 @@ function extensionForMime(mimeType: string): string {
   return "webm";
 }
 
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-}
-
 export function SaarasTestBench() {
   const [status, setStatus] = useState<
     "idle" | "recording" | "transcribing" | "done" | "error"
@@ -68,9 +62,6 @@ export function SaarasTestBench() {
     message: string;
     retryable: boolean;
   } | null>(null);
-  const [micBlocked, setMicBlocked] = useState<boolean>(false);
-  const [typedFallback, setTypedFallback] = useState<string>("");
-  const [typedSubmitted, setTypedSubmitted] = useState<string | null>(null);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
@@ -92,9 +83,7 @@ export function SaarasTestBench() {
 
   const stopStreamTracks = useCallback(() => {
     if (mediaStreamRef.current) {
-      for (const track of mediaStreamRef.current.getTracks()) {
-        track.stop();
-      }
+      for (const track of mediaStreamRef.current.getTracks()) track.stop();
       mediaStreamRef.current = null;
     }
   }, []);
@@ -108,9 +97,7 @@ export function SaarasTestBench() {
 
   useEffect(() => {
     return () => {
-      if (audioPreviewUrl) {
-        URL.revokeObjectURL(audioPreviewUrl);
-      }
+      if (audioPreviewUrl) URL.revokeObjectURL(audioPreviewUrl);
     };
   }, [audioPreviewUrl]);
 
@@ -125,23 +112,15 @@ export function SaarasTestBench() {
         body.append("file", fileToSend, fileToSend.name);
         body.append("language_code", languageCode);
         body.append("mode", mode);
-        if (keytermsText.trim()) {
-          body.append("keyterms", keytermsText.trim());
-        }
+        if (keytermsText.trim()) body.append("keyterms", keytermsText.trim());
 
-        const res = await fetch("/api/stt", {
-          method: "POST",
-          body,
-        });
-
+        const res = await fetch("/api/stt", { method: "POST", body });
         const payload = (await res.json()) as SttSuccessResponse & SttErrorResponse;
 
         if (!res.ok) {
           setStatus("error");
           setErrorState({
-            message:
-              payload.error ??
-              "Could not transcribe audio right now. Please try again.",
+            message: payload.error ?? "Could not transcribe audio right now.",
             retryable: payload.retryable ?? res.status >= 500,
           });
           return;
@@ -152,8 +131,7 @@ export function SaarasTestBench() {
       } catch {
         setStatus("error");
         setErrorState({
-          message:
-            "Network error while sending audio. Check your connection and tap Retry.",
+          message: "Network error while sending audio. Retry below.",
           retryable: true,
         });
       }
@@ -173,18 +151,10 @@ export function SaarasTestBench() {
 
   const startRecording = useCallback(async () => {
     setErrorState(null);
-    setTypedSubmitted(null);
-
-    if (
-      typeof navigator === "undefined" ||
-      !navigator.mediaDevices?.getUserMedia ||
-      typeof MediaRecorder === "undefined"
-    ) {
-      setMicBlocked(true);
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
       setStatus("error");
       setErrorState({
-        message:
-          "Voice recording is unavailable in this browser. Upload an audio clip or type your note below.",
+        message: "Voice recording is unavailable here. Upload an audio clip instead.",
         retryable: false,
       });
       return;
@@ -193,7 +163,6 @@ export function SaarasTestBench() {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       mediaStreamRef.current = stream;
-      setMicBlocked(false);
 
       const chosenMime = pickSupportedRecorderMime();
       const recorder = chosenMime
@@ -204,26 +173,19 @@ export function SaarasTestBench() {
       mediaRecorderRef.current = recorder;
 
       recorder.ondataavailable = (event) => {
-        if (event.data && event.data.size > 0) {
-          chunksRef.current.push(event.data);
-        }
+        if (event.data && event.data.size > 0) chunksRef.current.push(event.data);
       };
 
       recorder.onstop = () => {
         clearTimers();
         stopStreamTracks();
-
         const finalMime = recorder.mimeType || chosenMime || "audio/webm";
         const blob = new Blob(chunksRef.current, { type: finalMime });
         chunksRef.current = [];
 
         if (blob.size === 0) {
           setStatus("error");
-          setErrorState({
-            message:
-              "Recording was empty. Hold or speak for at least one full second and try again.",
-            retryable: false,
-          });
+          setErrorState({ message: "Recording was empty.", retryable: false });
           return;
         }
 
@@ -231,22 +193,9 @@ export function SaarasTestBench() {
         const recordedFile = new File([blob], `aangan-note.${ext}`, {
           type: finalMime,
         });
-        const nextUrl = URL.createObjectURL(recordedFile);
-
         setAudioFile(recordedFile);
-        setAudioPreviewUrl(nextUrl);
+        setAudioPreviewUrl(URL.createObjectURL(recordedFile));
         void submitAudio(recordedFile);
-      };
-
-      recorder.onerror = () => {
-        clearTimers();
-        stopStreamTracks();
-        setStatus("error");
-        setErrorState({
-          message:
-            "Microphone stopped unexpectedly. Please try recording again or upload a clip.",
-          retryable: true,
-        });
       };
 
       startedAtRef.current = Date.now();
@@ -255,281 +204,136 @@ export function SaarasTestBench() {
       recorder.start(250);
 
       timerIntervalRef.current = window.setInterval(() => {
-        const secs = Math.min(
-          MAX_RECORD_SECONDS,
-          (Date.now() - startedAtRef.current) / 1000
+        setElapsedSeconds(
+          Math.min(MAX_RECORD_SECONDS, (Date.now() - startedAtRef.current) / 1000)
         );
-        setElapsedSeconds(secs);
       }, 100);
-
-      autoStopTimeoutRef.current = window.setTimeout(() => {
-        stopRecording();
-      }, AUTO_STOP_MS);
-    } catch (err) {
+      autoStopTimeoutRef.current = window.setTimeout(stopRecording, AUTO_STOP_MS);
+    } catch {
       clearTimers();
       stopStreamTracks();
-      const name = err instanceof DOMException ? err.name : "";
-      if (name === "NotAllowedError" || name === "PermissionDeniedError") {
-        setMicBlocked(true);
-        setErrorState({
-          message:
-            "Microphone permission was denied. You can allow mic access in your browser, upload an audio file, or type your message below.",
-          retryable: false,
-        });
-      } else {
-        setErrorState({
-          message:
-            "Could not access a microphone on this device. Upload an audio clip or type your message below.",
-          retryable: false,
-        });
-      }
       setStatus("error");
+      setErrorState({
+        message: "Microphone permission denied. Upload an audio clip instead.",
+        retryable: false,
+      });
     }
   }, [clearTimers, stopRecording, stopStreamTracks, submitAudio]);
 
   const handleFilePick = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
-    setTypedSubmitted(null);
     setAudioFile(file);
     setAudioPreviewUrl(URL.createObjectURL(file));
     void submitAudio(file);
     event.target.value = "";
   };
 
-  const handleTypedSubmit = (event: React.FormEvent) => {
-    event.preventDefault();
-    const cleaned = typedFallback.trim();
-    if (!cleaned) return;
-    setErrorState(null);
-    setTypedSubmitted(cleaned);
-  };
-
   const isRecording = status === "recording";
   const isBusy = status === "transcribing";
 
   return (
-    <div className="space-y-6">
-      {/* Primary Recorder Card */}
-      <section className="rounded-3xl border border-[#E7DFD1] bg-white p-6 shadow-sm sm:p-8">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="flex flex-col gap-1.5 text-sm font-medium text-[#44403C]">
-            Spoken language
-            <select
-              value={languageCode}
-              onChange={(e) => setLanguageCode(e.target.value)}
-              disabled={isRecording || isBusy}
-              className="min-h-12 rounded-xl border border-[#D6CEC0] bg-[#FAF6EE] px-3.5 text-base text-[#1C1917] focus:border-[#C9532D] focus:outline-none disabled:opacity-60"
-            >
-              <option value="unknown">Auto-detect language</option>
-              {AANGAN_LANGUAGES.map((lang) => (
-                <option key={lang.code} value={lang.code}>
-                  {lang.label} — {lang.nativeLabel}
-                </option>
-              ))}
-            </select>
-          </label>
+    <div className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <select
+          aria-label="Language"
+          value={languageCode}
+          onChange={(e) => setLanguageCode(e.target.value)}
+          disabled={isRecording || isBusy}
+          className="h-10 rounded-xl border border-[#E6E2DA] bg-[#FAF9F6] px-3 text-xs font-medium text-[#141413]"
+        >
+          <option value="unknown">Auto-detect</option>
+          {AANGAN_LANGUAGES.map((lang) => (
+            <option key={lang.code} value={lang.code}>
+              {lang.label} ({lang.nativeLabel})
+            </option>
+          ))}
+        </select>
 
-          <label className="flex flex-col gap-1.5 text-sm font-medium text-[#44403C]">
-            Transcript mode
-            <select
-              value={mode}
-              onChange={(e) => setMode(e.target.value as SttMode)}
-              disabled={isRecording || isBusy}
-              className="min-h-12 rounded-xl border border-[#D6CEC0] bg-[#FAF6EE] px-3.5 text-base text-[#1C1917] focus:border-[#C9532D] focus:outline-none disabled:opacity-60"
-            >
-              <option value="codemix">Code-mixed (Indic + English)</option>
-              <option value="transcribe">Native script only</option>
-              <option value="translate">Translate speech to English</option>
-            </select>
-          </label>
-        </div>
+        <select
+          aria-label="Mode"
+          value={mode}
+          onChange={(e) => setMode(e.target.value as SttMode)}
+          disabled={isRecording || isBusy}
+          className="h-10 rounded-xl border border-[#E6E2DA] bg-[#FAF9F6] px-3 text-xs font-medium text-[#141413]"
+        >
+          <option value="codemix">Code-mixed</option>
+          <option value="transcribe">Native script</option>
+          <option value="translate">To English</option>
+        </select>
 
-        <label className="mt-4 flex flex-col gap-1.5 text-sm font-medium text-[#44403C]">
-          Family names / keyterms (optional, improves Saaras v4 accuracy)
+        <input
+          type="text"
+          value={keytermsText}
+          onChange={(e) => setKeytermsText(e.target.value)}
+          disabled={isRecording || isBusy}
+          placeholder="Keyterms (Nani, Dada)"
+          className="h-10 rounded-xl border border-[#E6E2DA] bg-[#FAF9F6] px-3 text-xs text-[#141413]"
+        />
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={isRecording ? stopRecording : startRecording}
+          disabled={isBusy}
+          className={`inline-flex h-11 items-center gap-2 rounded-xl px-5 text-xs font-semibold text-white transition-colors disabled:opacity-50 ${
+            isRecording
+              ? "bg-[#B91C1C]"
+              : "bg-[#C84B24] hover:bg-[#A93B18]"
+          }`}
+        >
+          {isRecording ? <StopIcon className="h-3.5 w-3.5" /> : <MicIcon className="h-3.5 w-3.5" />}
+          <span>
+            {isRecording
+              ? `Stop (${elapsedSeconds.toFixed(1)}s)`
+              : isBusy
+                ? "Transcribing…"
+                : "Record 30s test"}
+          </span>
+        </button>
+
+        <label className="inline-flex h-11 cursor-pointer items-center rounded-xl border border-[#E6E2DA] px-4 text-xs font-medium text-[#141413] hover:bg-[#F2EFE9]">
+          <span>Upload clip</span>
           <input
-            type="text"
-            value={keytermsText}
-            onChange={(e) => setKeytermsText(e.target.value)}
+            type="file"
+            accept="audio/*,.webm,.mp4,.m4a,.wav,.mp3,.ogg"
+            onChange={handleFilePick}
             disabled={isRecording || isBusy}
-            placeholder="e.g. Nani, Dadi, Dr. Sharma"
-            className="min-h-11 rounded-xl border border-[#D6CEC0] bg-[#FAF6EE] px-3.5 text-base text-[#1C1917] placeholder:text-[#A8A29E] focus:border-[#C9532D] focus:outline-none disabled:opacity-60"
+            className="sr-only"
           />
         </label>
+      </div>
 
-        {/* Huge tactile record button */}
-        <div className="mt-8 flex flex-col items-center justify-center gap-4 text-center">
-          <button
-            type="button"
-            onClick={isRecording ? stopRecording : startRecording}
-            disabled={isBusy}
-            aria-pressed={isRecording}
-            className={`relative flex h-32 w-32 flex-col items-center justify-center rounded-full text-white shadow-lg transition-transform active:scale-95 focus:outline-none focus:ring-4 focus:ring-[#C9532D]/30 disabled:cursor-not-allowed disabled:opacity-60 ${
-              isRecording
-                ? "bg-[#B91C1C] hover:bg-[#991B1B]"
-                : "bg-[#C9532D] hover:bg-[#A63F1E]"
-            }`}
-          >
-            {isRecording ? (
-              <>
-                <span className="h-7 w-7 rounded-md bg-white" />
-                <span className="mt-2 text-sm font-semibold tracking-wide">
-                  Stop
-                </span>
-              </>
-            ) : (
-              <>
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 24 24"
-                  className="h-9 w-9 fill-current"
-                >
-                  <path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v5a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2Z" />
-                </svg>
-                <span className="mt-1.5 text-sm font-semibold tracking-wide">
-                  {isBusy ? "Working…" : "Record"}
-                </span>
-              </>
-            )}
-          </button>
-
-          <div className="min-h-6 text-sm font-medium text-[#57534E]">
-            {isRecording ? (
-              <span className="inline-flex items-center gap-2 text-[#B91C1C]">
-                <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#B91C1C]" />
-                Recording… {elapsedSeconds.toFixed(1)}s / {MAX_RECORD_SECONDS}s
-                (tap Stop when done)
-              </span>
-            ) : isBusy ? (
-              <span>Transcribing with Saaras v4…</span>
-            ) : (
-              <span>Tap to record up to 30 seconds in any Indian language</span>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-            <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-[#D6CEC0] bg-[#FAF6EE] px-4 py-2 text-sm font-medium text-[#292524] transition-colors hover:border-[#C9532D]">
-              <span>Or upload audio clip</span>
-              <input
-                type="file"
-                accept="audio/*,.webm,.mp4,.m4a,.wav,.mp3,.ogg"
-                onChange={handleFilePick}
-                disabled={isRecording || isBusy}
-                className="sr-only"
-              />
-            </label>
-          </div>
-        </div>
-      </section>
-
-      {/* Audio Preview */}
-      {audioPreviewUrl && audioFile && (
-        <section className="rounded-2xl border border-[#E7DFD1] bg-white p-5 shadow-sm">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-[#78716C]">
-            <span>
-              Clip: {audioFile.name} ({audioFile.type || "audio"} ·{" "}
-              {formatBytes(audioFile.size)})
-            </span>
-            {!isBusy && !isRecording && (
-              <button
-                type="button"
-                onClick={() => void submitAudio(audioFile)}
-                className="rounded-full bg-[#FAF6EE] px-3 py-1 text-[#A63F1E] ring-1 ring-[#D6CEC0] hover:bg-[#F3ECE0]"
-              >
-                Re-run Saaras v4
-              </button>
-            )}
-          </div>
-          <audio controls src={audioPreviewUrl} className="w-full" />
-        </section>
+      {audioPreviewUrl && (
+        <audio controls src={audioPreviewUrl} className="h-10 w-full" />
       )}
 
-      {/* Error State */}
       {errorState && (
-        <section
-          role="alert"
-          className="rounded-2xl border border-red-200 bg-red-50 p-5 text-red-900"
-        >
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="text-base font-semibold">Could not transcribe</h2>
-              <p className="mt-1 text-sm leading-relaxed text-red-800">
-                {errorState.message}
-              </p>
-            </div>
-            {errorState.retryable && audioFile && (
-              <button
-                type="button"
-                onClick={() => void submitAudio(audioFile)}
-                className="min-h-11 shrink-0 rounded-xl bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800"
-              >
-                Retry
-              </button>
-            )}
-          </div>
-        </section>
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-900">
+          <span>{errorState.message}</span>
+          {errorState.retryable && audioFile && (
+            <button
+              type="button"
+              onClick={() => void submitAudio(audioFile)}
+              className="font-semibold underline"
+            >
+              Retry
+            </button>
+          )}
+        </div>
       )}
 
-      {/* Transcript Result */}
       {result && (
-        <section
-          aria-live="polite"
-          className="rounded-3xl border border-[#CBE2D1] bg-[#F3FAF5] p-6 shadow-sm"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center rounded-full bg-[#1D6F42] px-3 py-1 text-xs font-semibold text-white">
-              Saaras v4 transcript
-            </span>
-            <span className="text-xs font-medium text-[#3F624D]">
-              {getLanguageDisplayName(result.language_code)}
-              {result.language_probability !== null
-                ? ` · ${Math.round(result.language_probability * 100)}% confidence`
-                : ""}
-              {" · "}
-              {result.duration_ms} ms
-            </span>
-          </div>
-
-          <p className="mt-4 text-xl font-medium leading-relaxed text-[#14281D]">
-            {result.transcript || "(No speech detected in clip)"}
+        <div className="rounded-xl border border-[#CBE2D1] bg-[#F3FAF5] p-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#1E6B43]">
+            Saaras v4 · {getLanguageDisplayName(result.language_code)} · {result.duration_ms} ms
           </p>
-
-          <div className="mt-4 flex flex-wrap gap-4 text-xs text-[#4D6B58]">
-            <span>Model: {result.model}</span>
-            <span>Mode: {result.mode}</span>
-            {result.request_id && <span>Request ID: {result.request_id}</span>}
-          </div>
-        </section>
+          <p className="mt-1.5 text-sm font-medium text-[#14281D]">
+            {result.transcript || "(No speech detected)"}
+          </p>
+        </div>
       )}
-
-      {/* Mic-Denied / Typed Fallback */}
-      <section className="rounded-2xl border border-[#E7DFD1] bg-white/80 p-5">
-        <h2 className="text-sm font-semibold text-[#44403C]">
-          {micBlocked
-            ? "Microphone blocked — type your family note instead"
-            : "Prefer typing or testing without a microphone?"}
-        </h2>
-        <form onSubmit={handleTypedSubmit} className="mt-3 flex flex-col gap-3 sm:flex-row">
-          <input
-            type="text"
-            value={typedFallback}
-            onChange={(e) => setTypedFallback(e.target.value)}
-            placeholder="e.g. Nani ko kal doctor ke paas jaana hai at 10am"
-            className="min-h-12 flex-1 rounded-xl border border-[#D6CEC0] bg-[#FAF6EE] px-4 text-base text-[#1C1917] placeholder:text-[#A8A29E] focus:border-[#C9532D] focus:outline-none"
-          />
-          <button
-            type="submit"
-            className="min-h-12 rounded-xl border border-[#C9532D] px-5 text-sm font-semibold text-[#C9532D] transition-colors hover:bg-[#C9532D] hover:text-white"
-          >
-            Preview typed note
-          </button>
-        </form>
-        {typedSubmitted && (
-          <p className="mt-3 rounded-xl bg-[#FAF6EE] px-4 py-3 text-sm text-[#292524]">
-            Typed fallback note ready: <span className="font-medium">{typedSubmitted}</span>
-          </p>
-        )}
-      </section>
     </div>
   );
 }

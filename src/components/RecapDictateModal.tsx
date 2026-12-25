@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
+import { MicIcon, StopIcon } from "@/components/Icons";
 import { extensionForMime, pickSupportedRecorderMime } from "@/components/VoiceRecorder";
 import type { CallPriorityCard } from "@/lib/types";
 
@@ -34,7 +35,6 @@ export function RecapDictateModal({
   const [error, setError] = useState<string | null>(null);
 
   const recRef = useRef<MediaRecorder | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<BlobPart[]>([]);
 
   const submitRecap = useCallback(
@@ -75,7 +75,6 @@ export function RecapDictateModal({
     setError(null);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      streamRef.current = stream;
       const mime = pickSupportedRecorderMime();
       const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
       chunksRef.current = [];
@@ -111,61 +110,76 @@ export function RecapDictateModal({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#141413]/40 p-4 backdrop-blur-[2px] sm:items-center"
     >
-      <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-xl">
+      <div className="w-full max-w-md rounded-2xl border border-[#E6E2DA] bg-white p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 className="text-xl font-bold text-[#1C1917]">
-              Post-call recap · {card.member.name}
-            </h2>
-            <p className="mt-1 text-sm text-[#57534E]">
-              Speak a 10–20s summary (e.g. &ldquo;Talked to Nani, she got her BP tablets. Let&rsquo;s follow up Sunday.&rdquo;) — Sarvam Dictate cleans it and updates open threads.
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6B6862]">
+              Post-call recap · Dictate
             </p>
+            <h2 className="mt-1 text-lg font-semibold text-[#141413]">
+              {card.member.name}
+            </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl px-3 py-1.5 text-sm font-medium text-[#57534E] hover:bg-[#FAF6EE]"
+            className="text-xs font-medium text-[#6B6862] hover:text-[#141413]"
           >
             Close
           </button>
         </div>
 
-        <div className="mt-5 space-y-4">
+        <p className="mt-2 text-xs leading-relaxed text-[#6B6862]">
+          Speak a 10–20s recap after your call. Sarvam Dictate turns it into clean text and updates open threads.
+        </p>
+
+        <div className="mt-5 space-y-3">
           <button
             type="button"
             onClick={status === "recording" ? stop : start}
             disabled={status === "processing"}
-            className={`min-h-14 w-full rounded-2xl text-base font-bold text-white ${
+            className={`flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold text-white transition-colors ${
               status === "recording"
                 ? "bg-[#B91C1C]"
-                : "bg-[#C9532D] hover:bg-[#A63F1E]"
+                : "bg-[#C84B24] hover:bg-[#A93B18]"
             } disabled:opacity-60`}
           >
-            {status === "recording"
-              ? "Stop recap recording"
-              : status === "processing"
-                ? "Cleaning with Sarvam Dictate…"
-                : "Record voice recap (Dictate)"}
+            {status === "recording" ? (
+              <StopIcon className="h-4 w-4" />
+            ) : (
+              <MicIcon className="h-4 w-4" />
+            )}
+            <span>
+              {status === "recording"
+                ? "Stop recording"
+                : status === "processing"
+                  ? "Cleaning recap…"
+                  : "Record call recap"}
+            </span>
           </button>
 
           {error && (
-            <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>
+            <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-900">
+              {error}
+            </p>
           )}
 
           {result && (
-            <div className="rounded-2xl border border-[#CBE2D1] bg-[#F3FAF5] p-4 text-sm text-[#14281D]">
-              <p className="font-semibold">Clean Dictate summary:</p>
-              <p className="mt-1 text-base">{result.cleanText}</p>
+            <div className="rounded-xl border border-[#CBE2D1] bg-[#F3FAF5] p-4 text-xs text-[#14281D]">
+              <p className="font-semibold uppercase tracking-wider text-[#1E6B43]">
+                Saved recap
+              </p>
+              <p className="mt-1.5 text-sm leading-relaxed">{result.cleanText}</p>
               {result.closeThreadIds && result.closeThreadIds.length > 0 && (
-                <p className="mt-2 text-xs font-semibold text-[#1D6F42]">
-                  Closed {result.closeThreadIds.length} open thread(s).
+                <p className="mt-2 font-medium text-[#1E6B43]">
+                  Closed {result.closeThreadIds.length} thread(s).
                 </p>
               )}
               {result.createdFollowUp && (
-                <p className="mt-1 text-xs text-[#1D6F42]">
-                  New follow-up created: {result.createdFollowUp.summary}
+                <p className="mt-1 text-[#1E6B43]">
+                  New follow-up: {result.createdFollowUp.summary}
                 </p>
               )}
             </div>

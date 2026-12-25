@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { CheckIcon, MicIcon, PhoneIcon } from "@/components/Icons";
 import { getUiStrings } from "@/lib/i18n/strings";
 import type { CallPriorityCard } from "@/lib/types";
 
@@ -12,14 +13,6 @@ interface CallTodayCardProps {
   onUpdated: () => void | Promise<void>;
   onOpenRecap: (card: CallPriorityCard) => void;
 }
-
-const CATEGORY_COLORS: Record<string, string> = {
-  health: "bg-red-100 text-red-900",
-  worry: "bg-amber-100 text-amber-900",
-  request: "bg-blue-100 text-blue-900",
-  event: "bg-purple-100 text-purple-900",
-  good_news: "bg-emerald-100 text-emerald-900",
-};
 
 export function CallTodayCard({
   card,
@@ -58,81 +51,60 @@ export function CallTodayCard({
 
   return (
     <section
-      className={`rounded-3xl border p-6 shadow-sm ${
+      className={`rounded-2xl border p-5 sm:p-6 ${
         isTop
-          ? "border-[#C9532D]/40 bg-gradient-to-br from-[#FFFDF9] to-[#FDF2E9]"
-          : "border-[#E7DFD1] bg-white"
+          ? "border-[#C84B24]/35 bg-white"
+          : "border-[#E6E2DA] bg-white"
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span
-            className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wide ${
-              isTop
-                ? "bg-[#C9532D] text-white"
-                : "bg-[#EFE8DA] text-[#57534E]"
-            }`}
-          >
+        <div className="flex items-center gap-2.5">
+          {isTop && <span className="h-2 w-2 rounded-full bg-[#C84B24]" />}
+          <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#6B6862]">
             {isTop
-              ? `${ui.callTodayHeading}: ${card.member.name}`
-              : `${card.member.name} (${card.member.relation})`}
-          </span>
-          <span className="rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-[#1C1917] ring-1 ring-[#E7DFD1]">
-            Prism {urgencyPercent}% priority
+              ? `${ui.callTodayHeading} · ${card.member.name}`
+              : `${card.member.name} · ${card.member.relation}`}
           </span>
         </div>
+        <span className="text-xs font-medium text-[#6B6862]">
+          {urgencyPercent}% priority
+        </span>
       </div>
 
-      <p className="mt-4 text-lg font-semibold leading-snug text-[#1C1917]">
+      <p className="mt-3 text-lg font-medium leading-snug tracking-tight text-[#141413]">
         {card.why}
       </p>
 
-      <div className="mt-4 rounded-2xl bg-white/90 p-4 ring-1 ring-[#E7DFD1]">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-[#78716C]">
+      <div className="mt-5 border-t border-[#F0EDE6] pt-4">
+        <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6B6862]">
           {ui.thingsToAsk}
         </h3>
-        <ul className="mt-2.5 space-y-2 text-sm leading-relaxed text-[#292524]">
+        <ol className="mt-3 space-y-2.5 text-sm leading-relaxed text-[#262523]">
           {card.thingsToAsk.slice(0, 3).map((q, i) => (
-            <li key={i} className="flex items-start gap-2">
-              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#FAF6EE] text-xs font-bold text-[#C9532D]">
-                {i + 1}
-              </span>
+            <li key={i} className="flex items-baseline gap-3">
+              <span className="font-mono text-xs text-[#9C978E]">0{i + 1}</span>
               <span>{q}</span>
             </li>
           ))}
-        </ul>
+        </ol>
       </div>
 
-      {/* Grounded thread source chips */}
-      <div className="mt-4 flex flex-wrap gap-2">
-        {card.openThreads.map((t) => (
-          <span
-            key={t.id}
-            title={`Source: "${t.source_sentence}"`}
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
-              CATEGORY_COLORS[t.category] ?? "bg-stone-100 text-stone-800"
-            }`}
-          >
-            <span>{t.category.replace("_", " ")}</span>
-            {t.stated_date ? <span>· {t.stated_date}</span> : null}
-          </span>
-        ))}
-      </div>
-
-      <div className="mt-5 flex flex-wrap gap-3">
+      <div className="mt-5 flex flex-wrap items-center gap-2.5 border-t border-[#F0EDE6] pt-4">
         {card.member.phone ? (
           <a
             href={`tel:${card.member.phone}`}
-            className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[#1D6F42] px-5 text-base font-bold text-white shadow hover:bg-[#165733]"
+            className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#1E6B43] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#175434]"
           >
+            <PhoneIcon className="h-4 w-4" />
             <span>{ui.callNow}</span>
           </a>
         ) : (
           <button
             type="button"
             onClick={() => onOpenRecap(card)}
-            className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[#1D6F42] px-5 text-base font-bold text-white shadow hover:bg-[#165733]"
+            className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#1E6B43] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#175434]"
           >
+            <PhoneIcon className="h-4 w-4" />
             <span>{ui.callNow}</span>
           </button>
         )}
@@ -140,18 +112,20 @@ export function CallTodayCard({
         <button
           type="button"
           onClick={() => onOpenRecap(card)}
-          className="min-h-12 rounded-xl border border-[#C9532D] bg-white px-4 text-sm font-semibold text-[#C9532D] hover:bg-[#FFF5F0]"
+          className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-[#E6E2DA] bg-[#FAF9F6] px-4 text-xs font-semibold text-[#141413] hover:bg-[#F2EFE9]"
         >
-          {ui.recapAfterCall}
+          <MicIcon className="h-3.5 w-3.5 text-[#C84B24]" />
+          <span>Recap</span>
         </button>
 
         <button
           type="button"
           onClick={() => void handleMarkAllDone()}
           disabled={busyDone}
-          className="min-h-12 rounded-xl border border-[#D6CEC0] bg-white px-4 text-sm font-semibold text-[#292524] hover:bg-[#FAF6EE] disabled:opacity-50"
+          className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-[#E6E2DA] bg-white px-4 text-xs font-semibold text-[#141413] hover:bg-[#F2EFE9] disabled:opacity-50"
         >
-          {busyDone ? ui.loadingLabel : ui.doneButton}
+          <CheckIcon className="h-3.5 w-3.5 text-[#1E6B43]" />
+          <span>{busyDone ? ui.loadingLabel : ui.doneButton}</span>
         </button>
       </div>
     </section>

@@ -1,12 +1,16 @@
 @import "tailwindcss";
 
 :root {
-  --background: #faf6ee;
-  --foreground: #1c1917;
-  --card: #ffffff;
-  --accent: #c9532d;
-  --accent-dark: #a63f1e;
-  --border: #e7dfd1;
+  --background: #faf9f6;
+  --foreground: #141413;
+  --muted: #6b6862;
+  --surface: #ffffff;
+  --surface-subtle: #f2efe9;
+  --border: #e6e2da;
+  --accent: #c84b24;
+  --accent-hover: #a93b18;
+  --sage: #1e6b43;
+  --sage-hover: #175434;
 }
 
 @theme inline {
@@ -19,7 +23,12 @@
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
+  -webkit-font-smoothing: antialiased;
 }

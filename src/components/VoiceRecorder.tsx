@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { MicIcon, StopIcon } from "@/components/Icons";
 import { getUiStrings } from "@/lib/i18n/strings";
 import { AANGAN_LANGUAGES } from "@/lib/languages";
 
@@ -34,14 +35,12 @@ interface VoiceRecorderProps {
   token: string;
   defaultLanguage: string;
   onSubmitted: () => void | Promise<void>;
-  compact?: boolean;
 }
 
 export function VoiceRecorder({
   token,
   defaultLanguage,
   onSubmitted,
-  compact = false,
 }: VoiceRecorderProps) {
   const ui = getUiStrings(defaultLanguage);
   const [languageOverride, setLanguageOverride] = useState<string | null>(null);
@@ -53,6 +52,7 @@ export function VoiceRecorder({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [micDenied, setMicDenied] = useState(false);
   const [typedNote, setTypedNote] = useState("");
+  const [showTextInput, setShowTextInput] = useState(false);
 
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -146,6 +146,7 @@ export function VoiceRecorder({
       typeof MediaRecorder === "undefined"
     ) {
       setMicDenied(true);
+      setShowTextInput(true);
       setStatus("error");
       setErrorMessage("Microphone unavailable in this browser. Type your message below.");
       return;
@@ -205,6 +206,7 @@ export function VoiceRecorder({
       clearTimers();
       stopTracks();
       setMicDenied(true);
+      setShowTextInput(true);
       setStatus("error");
       setErrorMessage(ui.micDeniedHint);
     }
@@ -221,85 +223,101 @@ export function VoiceRecorder({
   const isBusy = status === "uploading";
 
   return (
-    <div className="rounded-3xl border border-[#E7DFD1] bg-white p-5 shadow-sm sm:p-6">
+    <div className="rounded-2xl border border-[#E6E2DA] bg-white p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="text-sm font-semibold text-[#44403C]">
-          {isRecording
-            ? `Recording ${elapsed.toFixed(1)}s / ${MAX_RECORD_SECONDS}s`
-            : isBusy
-              ? ui.loadingLabel
-              : "Leave a voice note (max 30s)"}
-        </span>
-        <select
-          aria-label="Spoken language"
-          value={languageCode}
-          onChange={(e) => setLanguageOverride(e.target.value)}
-          disabled={isRecording || isBusy}
-          className="min-h-10 rounded-xl border border-[#D6CEC0] bg-[#FAF6EE] px-3 text-sm text-[#1C1917]"
-        >
-          {AANGAN_LANGUAGES.map((lang) => (
-            <option key={lang.code} value={lang.code}>
-              {lang.label} ({lang.nativeLabel})
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className={`mt-4 flex flex-col items-center gap-3 ${compact ? "py-1" : "py-2"}`}>
-        <button
-          type="button"
-          onClick={isRecording ? stopRecording : startRecording}
-          disabled={isBusy}
-          className={`flex min-h-16 w-full items-center justify-center gap-3 rounded-2xl px-6 text-lg font-bold text-white shadow transition-transform active:scale-[0.99] disabled:opacity-60 ${
-            isRecording
-              ? "bg-[#B91C1C] hover:bg-[#991B1B]"
-              : "bg-[#C9532D] hover:bg-[#A63F1E]"
-          }`}
-        >
+        <div className="flex items-center gap-2 text-xs font-medium text-[#6B6862]">
           <span
-            className={`h-3.5 w-3.5 rounded-full ${
-              isRecording ? "animate-pulse bg-white" : "bg-[#FDE68A]"
+            className={`h-2 w-2 rounded-full ${
+              isRecording ? "animate-pulse bg-[#B91C1C]" : "bg-[#C84B24]"
             }`}
           />
-          {isRecording ? ui.stopButton : isBusy ? ui.loadingLabel : ui.recordButton}
-        </button>
+          <span>
+            {isRecording
+              ? `${elapsed.toFixed(1)}s / ${MAX_RECORD_SECONDS}s`
+              : isBusy
+                ? ui.loadingLabel
+                : "Voice note · 30s max"}
+          </span>
+        </div>
 
-        {errorMessage && (
-          <div
-            role="alert"
-            className="flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
+        <div className="flex items-center gap-3">
+          <select
+            aria-label="Spoken language"
+            value={languageCode}
+            onChange={(e) => setLanguageOverride(e.target.value)}
+            disabled={isRecording || isBusy}
+            className="h-8 rounded-lg border border-[#E6E2DA] bg-[#FAF9F6] px-2.5 text-xs font-medium text-[#141413] focus:border-[#C84B24] focus:outline-none"
           >
-            <span>{errorMessage}</span>
-            {lastFile && (
-              <button
-                type="button"
-                onClick={() => void sendPayload({ file: lastFile, duration: lastDuration })}
-                className="rounded-lg bg-red-700 px-3 py-1.5 font-semibold text-white hover:bg-red-800"
-              >
-                {ui.retryLabel}
-              </button>
-            )}
-          </div>
-        )}
+            {AANGAN_LANGUAGES.map((lang) => (
+              <option key={lang.code} value={lang.code}>
+                {lang.label} ({lang.nativeLabel})
+              </option>
+            ))}
+          </select>
 
-        <form onSubmit={handleTextSubmit} className="mt-1 flex w-full gap-2">
+          <button
+            type="button"
+            onClick={() => setShowTextInput((v) => !v)}
+            className="text-xs font-medium text-[#6B6862] underline-offset-4 hover:text-[#141413] hover:underline"
+          >
+            {showTextInput ? "Hide keyboard" : "Type instead"}
+          </button>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        onClick={isRecording ? stopRecording : startRecording}
+        disabled={isBusy}
+        className={`mt-4 flex min-h-13 w-full items-center justify-center gap-2.5 rounded-xl px-5 text-sm font-semibold text-white transition-colors disabled:opacity-50 ${
+          isRecording
+            ? "bg-[#B91C1C] hover:bg-[#991B1B]"
+            : "bg-[#C84B24] hover:bg-[#A93B18]"
+        }`}
+      >
+        {isRecording ? <StopIcon className="h-4 w-4" /> : <MicIcon className="h-4 w-4" />}
+        <span>
+          {isRecording ? ui.stopButton : isBusy ? ui.loadingLabel : ui.recordButton}
+        </span>
+      </button>
+
+      {errorMessage && (
+        <div
+          role="alert"
+          className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-900"
+        >
+          <span>{errorMessage}</span>
+          {lastFile && (
+            <button
+              type="button"
+              onClick={() => void sendPayload({ file: lastFile, duration: lastDuration })}
+              className="rounded-lg bg-red-700 px-2.5 py-1 font-semibold text-white hover:bg-red-800"
+            >
+              {ui.retryLabel}
+            </button>
+          )}
+        </div>
+      )}
+
+      {(showTextInput || micDenied) && (
+        <form onSubmit={handleTextSubmit} className="mt-3 flex gap-2">
           <input
             type="text"
             value={typedNote}
             onChange={(e) => setTypedNote(e.target.value)}
             disabled={isBusy || isRecording}
             placeholder={micDenied ? ui.micDeniedHint : ui.typeInsteadLabel}
-            className="min-h-11 flex-1 rounded-xl border border-[#D6CEC0] bg-[#FAF6EE] px-3.5 text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[#C9532D] focus:outline-none"
+            className="h-10 flex-1 rounded-xl border border-[#E6E2DA] bg-[#FAF9F6] px-3 text-sm text-[#141413] placeholder:text-[#9C978E] focus:border-[#C84B24] focus:outline-none"
           />
           <button
             type="submit"
             disabled={isBusy || isRecording || !typedNote.trim()}
-            className="min-h-11 rounded-xl border border-[#C9532D] px-4 text-sm font-semibold text-[#C9532D] hover:bg-[#C9532D] hover:text-white disabled:opacity-40"
+            className="h-10 rounded-xl border border-[#E6E2DA] bg-white px-4 text-xs font-semibold text-[#141413] hover:bg-[#F2EFE9] disabled:opacity-40"
           >
             {ui.sendTextNote}
           </button>
         </form>
-      </div>
+      )}
     </div>
   );
 }

@@ -28,12 +28,13 @@ export function LandingWorkspace() {
   const router = useRouter();
   const [demoLoading, setDemoLoading] = useState(false);
   const [demoError, setDemoError] = useState<string | null>(null);
+  const [showMicCheck, setShowMicCheck] = useState(false);
 
   const [courtyardName, setCourtyardName] = useState("");
   const [members, setMembers] = useState<DraftMember[]>([
     {
       name: "",
-      relation: "Self (Coordinator)",
+      relation: "Self",
       language_code: "en-IN",
       speaker_gender: "Female",
       role: "coordinator",
@@ -156,68 +157,91 @@ export function LandingWorkspace() {
   };
 
   return (
-    <div className="space-y-8">
-      {/* Hero + Demo Mode CTA */}
-      <section className="rounded-3xl border border-[#C9532D]/30 bg-gradient-to-br from-white via-[#FFFDF9] to-[#FDF2E9] p-6 shadow-sm sm:p-8">
-        <div className="inline-flex items-center gap-2 rounded-full border border-[#E7DFD1] bg-white px-3.5 py-1 text-xs font-semibold tracking-wide text-[#A63F1E] uppercase">
-          <span className="h-2 w-2 rounded-full bg-[#C9532D]" />
-          Aangan · Sarvam Voice Bridge
+    <div className="space-y-14">
+      {/* Minimalist Top Bar */}
+      <header className="flex items-center justify-between border-b border-[#E6E2DA] pb-5">
+        <div className="flex items-center gap-2.5">
+          <span className="h-2.5 w-2.5 rounded-full bg-[#C84B24]" />
+          <span className="text-sm font-semibold tracking-tight text-[#141413]">
+            Aangan
+          </span>
         </div>
+        <button
+          type="button"
+          onClick={() => setShowMicCheck((v) => !v)}
+          className="text-xs font-medium text-[#6B6862] transition-colors hover:text-[#141413]"
+        >
+          {showMicCheck ? "Close voice test" : "Saaras v4 mic test"}
+        </button>
+      </header>
 
-        <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-[#1C1917] sm:text-4xl">
-          Voice notes in every Indian language. Calls that actually happen.
+      {/* Optional Minimalist Saaras Mic Check Drawer */}
+      {showMicCheck && (
+        <section className="rounded-2xl border border-[#E6E2DA] bg-white p-5">
+          <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6B6862]">
+            Direct Saaras v4 Test
+          </p>
+          <SaarasTestBench />
+        </section>
+      )}
+
+      {/* Calm Editorial Hero */}
+      <section className="max-w-xl">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6B6862]">
+          Family Voice Bridge
+        </p>
+        <h1 className="mt-3 text-4xl font-semibold leading-[1.12] tracking-tight text-[#141413] sm:text-5xl">
+          Hear your family. Know when to call.
         </h1>
-        <p className="mt-3 text-base leading-relaxed text-[#57534E]">
-          Elders speak naturally in their own language. Aangan transcribes with{" "}
-          <strong>Saaras v4</strong>, translates and speaks in each listener&rsquo;s language via{" "}
-          <strong>Mayura / Sarvam-Translate</strong> and{" "}
-          <strong>Bulbul v4 Flash</strong>, extracts grounded life threads with{" "}
-          <strong>Sarvam 105B</strong>, and ranks who to call today with{" "}
-          <strong>Sarvam Prism</strong>.
+        <p className="mt-4 text-base leading-relaxed text-[#6B6862]">
+          Short voice notes across 11 Indian languages, spoken in each listener&rsquo;s own tongue—turning quiet updates into one clear call today.
         </p>
 
-        <div className="mt-6 flex flex-wrap items-center gap-3">
+        <div className="mt-7 flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={() => void handleLaunchDemo()}
             disabled={demoLoading}
-            className="min-h-14 rounded-2xl bg-[#C9532D] px-6 text-base font-bold text-white shadow-md transition-colors hover:bg-[#A63F1E] disabled:opacity-60"
+            className="h-12 rounded-xl bg-[#C84B24] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#A93B18] disabled:opacity-60"
           >
-            {demoLoading ? "Preparing your demo family…" : "Try the demo family →"}
+            {demoLoading ? "Preparing demo family…" : "Try the demo family"}
           </button>
           <a
             href="#create-courtyard"
-            className="inline-flex min-h-14 items-center rounded-2xl border border-[#D6CEC0] bg-white px-5 text-sm font-semibold text-[#1C1917] hover:bg-[#FAF6EE]"
+            className="inline-flex h-12 items-center rounded-xl border border-[#E6E2DA] bg-white px-5 text-sm font-medium text-[#141413] transition-colors hover:bg-[#F2EFE9]"
           >
-            Create your own courtyard
+            Create courtyard
           </a>
         </div>
 
         {demoError && (
-          <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-800">
+          <p
+            role="alert"
+            className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-900"
+          >
             {demoError}
           </p>
         )}
       </section>
 
-      {/* Created Courtyard Success Panel */}
+      {/* Created Courtyard Links */}
       {createdResult && (
-        <section className="rounded-3xl border border-[#CBE2D1] bg-[#F3FAF5] p-6 shadow-sm">
-          <h2 className="text-xl font-bold text-[#14281D]">
+        <section className="rounded-2xl border border-[#CBE2D1] bg-[#F3FAF5] p-6">
+          <h2 className="text-base font-semibold text-[#14281D]">
             {createdResult.courtyard.name} is ready
           </h2>
-          <p className="mt-1 text-sm text-[#3F624D]">
-            Every person gets a private link with an unguessable token—no login needed.
+          <p className="mt-1 text-xs text-[#3F624D]">
+            Private unguessable links—no passwords or downloads required.
           </p>
 
-          <div className="mt-4 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white p-3.5 ring-1 ring-[#CBE2D1]">
-              <span className="text-sm font-bold text-[#1C1917]">
-                Coordinator Home (Call Nani today)
+          <div className="mt-4 divide-y divide-[#CBE2D1] rounded-xl border border-[#CBE2D1] bg-white px-4">
+            <div className="flex items-center justify-between gap-2 py-3">
+              <span className="text-xs font-semibold text-[#141413]">
+                Coordinator Home
               </span>
               <Link
                 href={`/c/${createdResult.courtyard.coordinator_token}`}
-                className="rounded-lg bg-[#1D6F42] px-4 py-2 text-xs font-bold text-white"
+                className="text-xs font-semibold text-[#1E6B43] hover:underline"
               >
                 Open Home →
               </Link>
@@ -232,16 +256,16 @@ export function LandingWorkspace() {
               return (
                 <div
                   key={m.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white p-3.5 ring-1 ring-[#E7DFD1]"
+                  className="flex items-center justify-between gap-2 py-3"
                 >
-                  <span className="text-sm font-medium text-[#1C1917]">
+                  <span className="text-xs text-[#141413]">
                     {m.name} ({m.relation})
                   </span>
                   <Link
                     href={path}
-                    className="rounded-lg border border-[#C9532D] px-3 py-1.5 text-xs font-bold text-[#C9532D]"
+                    className="text-xs font-semibold text-[#C84B24] hover:underline"
                   >
-                    Open {m.role === "elder" ? "Elder screen" : "Member link"}
+                    Open {m.role === "elder" ? "Elder screen" : "Member link"} →
                   </Link>
                 </div>
               );
@@ -250,59 +274,67 @@ export function LandingWorkspace() {
         </section>
       )}
 
-      {/* Create Family Courtyard Form */}
+      {/* Minimalist Create Courtyard Form */}
       <section
         id="create-courtyard"
-        className="rounded-3xl border border-[#E7DFD1] bg-white p-6 shadow-sm sm:p-8"
+        className="border-t border-[#E6E2DA] pt-10"
       >
-        <h2 className="text-2xl font-bold text-[#1C1917]">
-          Create a family courtyard
-        </h2>
-        <p className="mt-1 text-sm text-[#57534E]">
-          Add each family member and the language they prefer to speak and listen in.
-        </p>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-xl font-semibold tracking-tight text-[#141413]">
+            Create your family courtyard
+          </h2>
+          <span className="text-xs text-[#6B6862]">
+            No login · Private links
+          </span>
+        </div>
 
-        <form onSubmit={(e) => void handleCreateCourtyard(e)} className="mt-5 space-y-5">
-          <label className="flex flex-col gap-1.5 text-sm font-semibold text-[#44403C]">
-            Courtyard name
-            <input
-              type="text"
-              value={courtyardName}
-              onChange={(e) => setCourtyardName(e.target.value)}
-              placeholder="e.g. Joshi Family Courtyard"
-              required
-              className="min-h-12 rounded-xl border border-[#D6CEC0] bg-[#FAF6EE] px-4 text-base text-[#1C1917]"
-            />
-          </label>
+        <form onSubmit={(e) => void handleCreateCourtyard(e)} className="mt-6 space-y-6">
+          <div>
+            <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6B6862]">
+              Courtyard name
+              <input
+                type="text"
+                value={courtyardName}
+                onChange={(e) => setCourtyardName(e.target.value)}
+                placeholder="e.g. Joshi Family"
+                required
+                className="mt-2 h-11 w-full rounded-xl border border-[#E6E2DA] bg-white px-3.5 text-sm font-normal normal-case tracking-normal text-[#141413] placeholder:text-[#9C978E] focus:border-[#C84B24] focus:outline-none"
+              />
+            </label>
+          </div>
 
           <div className="space-y-3">
+            <span className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6B6862]">
+              Members
+            </span>
+
             {members.map((m, idx) => (
               <div
                 key={idx}
-                className="grid gap-3 rounded-2xl border border-[#E7DFD1] bg-[#FAF6EE] p-4 sm:grid-cols-3"
+                className="grid gap-2.5 rounded-2xl border border-[#E6E2DA] bg-white p-4 sm:grid-cols-3"
               >
                 <input
                   type="text"
                   value={m.name}
                   onChange={(e) => updateMember(idx, { name: e.target.value })}
-                  placeholder={idx === 0 ? "Your name" : "Member name (e.g. Nani)"}
+                  placeholder={idx === 0 ? "Your name" : "Name (e.g. Nani)"}
                   required
-                  className="min-h-11 rounded-xl border border-[#D6CEC0] bg-white px-3 text-sm"
+                  className="h-10 rounded-lg border border-[#E6E2DA] bg-[#FAF9F6] px-3 text-sm focus:border-[#C84B24] focus:outline-none"
                 />
                 <input
                   type="text"
                   value={m.relation}
                   onChange={(e) => updateMember(idx, { relation: e.target.value })}
-                  placeholder="Relation (e.g. Grandmother)"
+                  placeholder="Relation"
                   required
-                  className="min-h-11 rounded-xl border border-[#D6CEC0] bg-white px-3 text-sm"
+                  className="h-10 rounded-lg border border-[#E6E2DA] bg-[#FAF9F6] px-3 text-sm focus:border-[#C84B24] focus:outline-none"
                 />
                 <select
                   value={m.language_code}
                   onChange={(e) =>
                     updateMember(idx, { language_code: e.target.value })
                   }
-                  className="min-h-11 rounded-xl border border-[#D6CEC0] bg-white px-3 text-sm"
+                  className="h-10 rounded-lg border border-[#E6E2DA] bg-[#FAF9F6] px-2.5 text-sm focus:border-[#C84B24] focus:outline-none"
                 >
                   {AANGAN_LANGUAGES.map((lang) => (
                     <option key={lang.code} value={lang.code}>
@@ -315,11 +347,11 @@ export function LandingWorkspace() {
                   onChange={(e) =>
                     updateMember(idx, { role: e.target.value as MemberRole })
                   }
-                  className="min-h-11 rounded-xl border border-[#D6CEC0] bg-white px-3 text-sm"
+                  className="h-10 rounded-lg border border-[#E6E2DA] bg-[#FAF9F6] px-2.5 text-sm focus:border-[#C84B24] focus:outline-none"
                 >
-                  <option value="coordinator">Coordinator (Home screen)</option>
-                  <option value="elder">Elder (2-button large screen)</option>
-                  <option value="member">Family Member</option>
+                  <option value="coordinator">Coordinator</option>
+                  <option value="elder">Elder (2-button)</option>
+                  <option value="member">Member</option>
                 </select>
                 <select
                   value={m.speaker_gender}
@@ -328,26 +360,27 @@ export function LandingWorkspace() {
                       speaker_gender: e.target.value as SpeakerGender,
                     })
                   }
-                  className="min-h-11 rounded-xl border border-[#D6CEC0] bg-white px-3 text-sm"
+                  className="h-10 rounded-lg border border-[#E6E2DA] bg-[#FAF9F6] px-2.5 text-sm focus:border-[#C84B24] focus:outline-none"
                 >
                   <option value="Female">Female voice</option>
                   <option value="Male">Male voice</option>
                 </select>
-                <div className="flex gap-2">
+                <div className="flex items-center gap-2">
                   <input
                     type="tel"
                     value={m.phone}
                     onChange={(e) => updateMember(idx, { phone: e.target.value })}
                     placeholder="Phone (optional)"
-                    className="min-h-11 flex-1 rounded-xl border border-[#D6CEC0] bg-white px-3 text-sm"
+                    className="h-10 min-w-0 flex-1 rounded-lg border border-[#E6E2DA] bg-[#FAF9F6] px-3 text-sm focus:border-[#C84B24] focus:outline-none"
                   />
                   {members.length > 1 && (
                     <button
                       type="button"
                       onClick={() => removeDraftMember(idx)}
-                      className="rounded-xl px-2.5 text-xs font-semibold text-red-700 hover:bg-red-50"
+                      aria-label="Remove member"
+                      className="px-2 text-xs text-[#6B6862] hover:text-red-700"
                     >
-                      Remove
+                      ×
                     </button>
                   )}
                 </div>
@@ -356,39 +389,36 @@ export function LandingWorkspace() {
           </div>
 
           {createError && (
-            <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">
+            <p
+              role="alert"
+              className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-900"
+            >
               {createError}
             </p>
           )}
 
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
               onClick={addDraftMember}
-              className="min-h-12 rounded-xl border border-[#D6CEC0] px-4 text-sm font-semibold text-[#1C1917] hover:bg-[#FAF6EE]"
+              className="h-11 rounded-xl border border-[#E6E2DA] bg-white px-4 text-xs font-semibold text-[#141413] hover:bg-[#F2EFE9]"
             >
-              + Add another family member
+              + Add member
             </button>
             <button
               type="submit"
               disabled={creating}
-              className="min-h-12 flex-1 rounded-xl bg-[#1C1917] px-6 text-sm font-bold text-white hover:bg-[#292524] disabled:opacity-60"
+              className="h-11 rounded-xl bg-[#141413] px-6 text-xs font-semibold text-white transition-colors hover:bg-[#2B2B29] disabled:opacity-60"
             >
-              {creating ? "Creating courtyard…" : "Create private courtyard links"}
+              {creating ? "Creating…" : "Create private links"}
             </button>
           </div>
         </form>
       </section>
 
-      {/* Collapsible Standalone Saaras v4 Bench */}
-      <details className="rounded-3xl border border-[#E7DFD1] bg-white p-5">
-        <summary className="cursor-pointer text-sm font-bold text-[#44403C]">
-          Quick standalone voice check (Saaras v4 STT test bench)
-        </summary>
-        <div className="mt-4">
-          <SaarasTestBench />
-        </div>
-      </details>
+      <footer className="border-t border-[#E6E2DA] pt-6 text-xs text-[#9C978E]">
+        11 Indian languages · Saaras v4 · Mayura · Bulbul v4 · Sarvam 105B · Sarvam Prism · Document AI · Dictate
+      </footer>
     </div>
   );
 }
