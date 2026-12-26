@@ -46,13 +46,19 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#FAF9F6",
+  themeColor: "#F6F4EF",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className="h-full antialiased">
-      <body className="min-h-full bg-[#FAF9F6] text-[#141413] font-sans flex flex-col selection:bg-[#C84B24]/15 selection:text-[#141413]">
+      <body className="relative min-h-full bg-[#F6F4EF] text-[#141413] font-sans flex flex-col selection:bg-[#C84B24]/15 selection:text-[#141413]">
+        <div
+          aria-hidden="true"
+          className="aangan-studio-bg pointer-events-none fixed inset-0 -z-10 overflow-hidden"
+        >
+          <div className="aangan-grain-bg absolute inset-0 opacity-[0.028]" />
+        </div>
         <PwaRegister />
         {children}
       </body>

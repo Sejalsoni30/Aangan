@@ -1,12 +1,12 @@
 @import "tailwindcss";
 
 :root {
-  --background: #faf9f6;
+  --background: #f6f4ef;
   --foreground: #141413;
   --muted: #6b6862;
   --surface: #ffffff;
-  --surface-subtle: #f2efe9;
-  --border: #e6e2da;
+  --surface-subtle: #efece4;
+  --border: #e5e0d6;
   --accent: #c84b24;
   --accent-hover: #a93b18;
   --sage: #1e6b43;
@@ -33,9 +33,42 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+.aangan-studio-bg {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(
+      ellipse 78% 48% at 12% -6%,
+      rgba(200, 75, 36, 0.065),
+      transparent 60%
+    ),
+    radial-gradient(
+      ellipse 72% 46% at 88% 2%,
+      rgba(30, 107, 67, 0.055),
+      transparent 58%
+    ),
+    radial-gradient(
+      ellipse 75% 40% at 50% 0%,
+      rgba(255, 255, 255, 0.78),
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 60% 38% at 50% 104%,
+      rgba(200, 75, 36, 0.045),
+      transparent 62%
+    );
+}
+
 .aangan-grid-bg {
-  background-image: radial-gradient(rgba(20, 20, 19, 0.075) 1px, transparent 1px);
-  background-size: 22px 22px;
+  background-image:
+    linear-gradient(to right, rgba(20, 20, 19, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(20, 20, 19, 0.035) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+.aangan-grain-bg {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 160px 160px;
 }
 
 @keyframes aangan-wave {

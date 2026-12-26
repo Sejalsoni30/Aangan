@@ -463,7 +463,7 @@ export function LandingWorkspace() {
   return (
     <div className="space-y-14 sm:space-y-20">
       {/* Sticky Translucent Studio Top Bar */}
-      <header className="sticky top-3 z-40 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E6E2DA]/90 bg-[#FAF9F6]/85 px-4 py-3 shadow-[0_8px_30px_rgb(20,20,19,0.04)] backdrop-blur-md">
+      <header className="sticky top-3 z-40 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E5E0D6]/90 bg-[#F6F4EF]/85 px-4 py-3 shadow-[0_8px_30px_rgb(20,20,19,0.04)] backdrop-blur-md">
         <div className="flex items-center gap-2.5 sm:gap-3">
           <span className="h-2.5 w-2.5 rounded-full bg-[#C84B24]" />
           <span className="text-sm font-semibold tracking-tight text-[#141413]">
