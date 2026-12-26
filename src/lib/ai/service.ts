@@ -1,5 +1,5 @@
 import { ApiError } from "@google/genai";
-import { AiConfigError, resolveAiProvider, type AiProvider } from "@/lib/ai/config";
+import { AiConfigError, resolveAiProvider } from "@/lib/ai/config";
 import { isDatabaseConfigError } from "@/lib/db/server";
 import { GeminiConfigError } from "@/lib/gemini/client";
 import { dictatePostCallWithGemini } from "@/lib/gemini/dictate";
@@ -12,28 +12,24 @@ import {
 import { translateWithGemini } from "@/lib/gemini/translate";
 import { synthesizeWithGemini } from "@/lib/gemini/tts";
 import { scoreThreadWithGemini } from "@/lib/gemini/urgency";
-import { mapSarvamError, type MappedSarvamError } from "@/lib/sarvam/client";
-import { dictatePostCallRecap } from "@/lib/sarvam/dictate";
-import { scoreThreadWithPrism } from "@/lib/sarvam/prism";
-import { transcribeWithSaaras } from "@/lib/sarvam/saaras";
-import {
-  extractThreadsWithSarvam105B,
-  generateCallPrepBrief,
-} from "@/lib/sarvam/threads";
-import { translateText } from "@/lib/sarvam/translate";
-import { synthesizeWithBulbul } from "@/lib/sarvam/tts";
 import type { SttMode } from "@/lib/languages";
 import type { MemberRow, ThreadCategory, ThreadRow } from "@/lib/types";
 
-function requireProvider(): AiProvider {
-  const provider = resolveAiProvider();
-  if (!provider) {
-    throw new AiConfigError();
-  }
-  return provider;
+export interface MappedAiError {
+  status: number;
+  code: string;
+  userMessage: string;
+  retryable: boolean;
+  requestId: string | null;
 }
 
-export function mapAiError(err: unknown): MappedSarvamError {
+function ensureGeminiConfigured(): void {
+  if (!resolveAiProvider()) {
+    throw new AiConfigError();
+  }
+}
+
+export function mapAiError(err: unknown): MappedAiError {
   if (isDatabaseConfigError(err)) {
     return {
       status: 500,
@@ -97,7 +93,13 @@ export function mapAiError(err: unknown): MappedSarvamError {
     };
   }
 
-  return mapSarvamError(err);
+  return {
+    status: 500,
+    code: "unexpected_error",
+    userMessage: "Something went wrong while processing your request. Please try again.",
+    retryable: true,
+    requestId: null,
+  };
 }
 
 export async function transcribeSpeech(input: {
@@ -115,11 +117,8 @@ export async function transcribeSpeech(input: {
   model: string;
   request_id: string | null;
 }> {
-  const provider = requireProvider();
-  if (provider === "gemini") {
-    return transcribeWithGemini(input);
-  }
-  return transcribeWithSaaras(input);
+  ensureGeminiConfigured();
+  return transcribeWithGemini(input);
 }
 
 export async function translateFamilyText(input: {
@@ -133,11 +132,8 @@ export async function translateFamilyText(input: {
   sourceLanguageCode: string;
   model: string;
 }> {
-  const provider = requireProvider();
-  if (provider === "gemini") {
-    return translateWithGemini(input);
-  }
-  return translateText(input);
+  ensureGeminiConfigured();
+  return translateWithGemini(input);
 }
 
 export async function synthesizeSpeech(input: {
@@ -154,11 +150,8 @@ export async function synthesizeSpeech(input: {
   model: string;
   requestId: string | null;
 }> {
-  const provider = requireProvider();
-  if (provider === "gemini") {
-    return synthesizeWithGemini(input);
-  }
-  return synthesizeWithBulbul(input);
+  ensureGeminiConfigured();
+  return synthesizeWithGemini(input);
 }
 
 export async function extractFamilyThreads(params: {
@@ -176,11 +169,8 @@ export async function extractFamilyThreads(params: {
     source_sentence: string;
   }>
 > {
-  const provider = requireProvider();
-  if (provider === "gemini") {
-    return extractThreadsWithGemini(params);
-  }
-  return extractThreadsWithSarvam105B(params);
+  ensureGeminiConfigured();
+  return extractThreadsWithGemini(params);
 }
 
 export async function buildCallPrepBrief(params: {
@@ -191,11 +181,8 @@ export async function buildCallPrepBrief(params: {
   >[];
   viewerLanguageCode: string;
 }): Promise<{ why: string; thingsToAsk: string[] }> {
-  const provider = requireProvider();
-  if (provider === "gemini") {
-    return generateCallPrepBriefWithGemini(params);
-  }
-  return generateCallPrepBrief(params);
+  ensureGeminiConfigured();
+  return generateCallPrepBriefWithGemini(params);
 }
 
 export async function scoreThreadUrgency(input: {
@@ -205,11 +192,8 @@ export async function scoreThreadUrgency(input: {
   statedDate: string | null;
   sourceSentence: string;
 }): Promise<{ urgencyProb: number; urgencyScore: number }> {
-  const provider = requireProvider();
-  if (provider === "gemini") {
-    return scoreThreadWithGemini(input);
-  }
-  return scoreThreadWithPrism(input);
+  ensureGeminiConfigured();
+  return scoreThreadWithGemini(input);
 }
 
 export async function processDictateRecap(params: {
@@ -220,16 +204,14 @@ export async function processDictateRecap(params: {
   memberNames: string[];
   openThreads: Pick<ThreadRow, "id" | "person_name" | "summary" | "category">[];
 }) {
-  const provider = requireProvider();
-  if (provider === "gemini") {
-    return dictatePostCallWithGemini(params);
-  }
-  return dictatePostCallRecap(params);
+  ensureGeminiConfigured();
+  return dictatePostCallWithGemini(params);
 }
 
 export async function extractDocumentSyncWithGemini(params: {
   buffer: Buffer;
   contentType: string;
 }) {
+  ensureGeminiConfigured();
   return extractDocumentWithGemini(params);
 }

@@ -25,31 +25,31 @@ Multigenerational Indian families drift out of calling habit—not because they 
 flowchart TD
     Elder["Elder Screen (/e/token)<br/>2 huge buttons + Photo scan"] -->|WebM / MP4 <=30s| API["Next.js App Router API (/api/*)"]
     Member["Family Courtyard (/c/token, /m/token)<br/>Call Nani today + Threads + Dictate"] -->|Audio / Text / Photo| API
-    API -->|AI Router (src/lib/ai/service.ts)| STT["Gemini Multimodal / Saaras v4<br/>Code-mixed STT + keyterms"]
-    STT --> Translate["Gemini / Mayura &amp; Translate<br/>11 Indian languages + English"]
-    Translate --> TTS["Gemini TTS (WAV) / Bulbul v4<br/>Per-(note, lang) audio cache"]
-    STT --> Threads["Gemini JSON / Sarvam 105B<br/>Grounded threads + Call prep"]
-    Threads --> Urgency["Gemini Scoring / Sarvam Prism<br/>Urgency probability ranking"]
-    API -->|Photo scan| DocAI["Gemini Vision / Doc AI<br/>Printed text + Dates"]
-    API -->|Post-call audio| Dictate["Gemini / Sarvam Dictate<br/>Clean recap + Thread updates"]
+    API -->|AI Router (src/lib/ai/service.ts)| STT["Gemini Multimodal STT<br/>Code-mixed STT + keyterms"]
+    STT --> Translate["Gemini Translation<br/>11 Indian languages + English"]
+    Translate --> TTS["Gemini Native TTS (WAV)<br/>Per-(note, lang) audio cache"]
+    STT --> Threads["Gemini Structured JSON<br/>Grounded threads + Call prep"]
+    Threads --> Urgency["Gemini Urgency Scoring<br/>Urgency probability ranking"]
+    API -->|Photo scan| DocAI["Gemini Multimodal Vision<br/>Printed text + Dates"]
+    API -->|Post-call audio| Dictate["Gemini Audio Recap<br/>Clean recap + Thread updates"]
     API <--> DB["Firebase (Firestore + Storage)<br/>or Supabase (Postgres + Storage)"]
 ```
 
 ---
 
-## AI Engine Stack & File Mapping
+## Gemini AI Stack & File Mapping
 
-All AI requests run strictly **server-side** using `GEMINI_API_KEY` via the official `@google/genai` SDK (with optional Sarvam AI fallback if `SARVAM_API_KEY` is configured instead of Gemini, routed through [`src/lib/ai/service.ts`](src/lib/ai/service.ts)).
+All AI requests run strictly **server-side** using `GEMINI_API_KEY` via the official `@google/genai` SDK, routed through [`src/lib/ai/service.ts`](src/lib/ai/service.ts).
 
-| Capability | Gemini Module (Primary, `GEMINI_API_KEY`) | Optional Sarvam Fallback (`SARVAM_API_KEY`) | Role in Aangan |
-|---|---|---|---|
-| **Speech-to-Text** | [`src/lib/gemini/stt.ts`](src/lib/gemini/stt.ts) (`gemini-3.6-flash` inline audio) | [`src/lib/sarvam/saaras.ts`](src/lib/sarvam/saaras.ts) (`saaras:v4`) | Transcribe <=30s family voice notes in code-mixed speech with family-name `keyterms` |
-| **Translation** | [`src/lib/gemini/translate.ts`](src/lib/gemini/translate.ts) | [`src/lib/sarvam/translate.ts`](src/lib/sarvam/translate.ts) | Translate notes & readbacks across 11 Indian languages + English |
-| **Text-to-Speech** | [`src/lib/gemini/tts.ts`](src/lib/gemini/tts.ts) (`gemini-3.8-flash-tts`, WAV normalized) | [`src/lib/sarvam/tts.ts`](src/lib/sarvam/tts.ts) (`bulbul:v4-flash`) | Synthesize cached spoken audio per `(note_id, language_code)` |
-| **Threads & Call Prep** | [`src/lib/gemini/threads.ts`](src/lib/gemini/threads.ts) | [`src/lib/sarvam/threads.ts`](src/lib/sarvam/threads.ts) | Extract grounded threads (`health`, `event`, `worry`, `request`, `good_news`) + generate "3 things to ask" |
-| **Urgency Ranking** | [`src/lib/gemini/urgency.ts`](src/lib/gemini/urgency.ts) | [`src/lib/sarvam/prism.ts`](src/lib/sarvam/prism.ts) | Score priority probability to rank who to call first |
-| **Paper / Prescription Scan** | [`src/lib/gemini/doc-ai.ts`](src/lib/gemini/doc-ai.ts) | [`src/lib/sarvam/doc-ai.ts`](src/lib/sarvam/doc-ai.ts) | Extract printed text & dates + spoken disclaimer *"Please confirm with a doctor or family."* |
-| **Post-Call Recap** | [`src/lib/gemini/dictate.ts`](src/lib/gemini/dictate.ts) | [`src/lib/sarvam/dictate.ts`](src/lib/sarvam/dictate.ts) | Turn post-call voice notes into clean recaps + structured thread closures/follow-ups |
+| Capability | Gemini Module (`GEMINI_API_KEY`) | Role in Aangan |
+|---|---|---|
+| **Speech-to-Text** | [`src/lib/gemini/stt.ts`](src/lib/gemini/stt.ts) (`gemini-3.6-flash` inline audio) | Transcribe <=30s family voice notes in code-mixed speech with family-name `keyterms` |
+| **Translation** | [`src/lib/gemini/translate.ts`](src/lib/gemini/translate.ts) | Translate notes & readbacks across 11 Indian languages + English |
+| **Text-to-Speech** | [`src/lib/gemini/tts.ts`](src/lib/gemini/tts.ts) (`gemini-3.8-flash-tts`, WAV normalized) | Synthesize cached spoken audio per `(note_id, language_code)` |
+| **Threads & Call Prep** | [`src/lib/gemini/threads.ts`](src/lib/gemini/threads.ts) | Extract grounded threads (`health`, `event`, `worry`, `request`, `good_news`) + generate "3 things to ask" |
+| **Urgency Ranking** | [`src/lib/gemini/urgency.ts`](src/lib/gemini/urgency.ts) | Score priority probability to rank who to call first |
+| **Paper / Prescription Scan** | [`src/lib/gemini/doc-ai.ts`](src/lib/gemini/doc-ai.ts) | Extract printed text & dates + spoken disclaimer *"Please confirm with a doctor or family."* |
+| **Post-Call Recap** | [`src/lib/gemini/dictate.ts`](src/lib/gemini/dictate.ts) | Turn post-call voice notes into clean recaps + structured thread closures/follow-ups |
 
 ---
 
@@ -59,7 +59,7 @@ UI strings (`src/lib/i18n/strings.ts`), Saaras STT, Mayura / Sarvam-Translate, a
 
 - **Hindi** (`hi-IN`), **English** (`en-IN`), **Bengali** (`bn-IN`), **Tamil** (`ta-IN`), **Telugu** (`te-IN`), **Marathi** (`mr-IN`), **Gujarati** (`gu-IN`), **Kannada** (`kn-IN`), **Malayalam** (`ml-IN`), **Punjabi** (`pa-IN`), **Odia** (`od-IN` on STT/TTS/Translate/DocAI, `or-IN` on Dictate & Bulbul speaker IDs).
 
-Run the live end-to-end verification script (once `SARVAM_API_KEY` is configured in `.env.local`):
+Run the live end-to-end verification script (once `GEMINI_API_KEY` is configured in `.env.local`):
 
 ```bash
 npm run test:languages
@@ -73,10 +73,9 @@ npm run test:languages
 
 ### 1. Environment variables
 
-Copy `.env.example` to `.env.local` (never commit `.env.local`). Aangan uses **Gemini (`GEMINI_API_KEY`)** by default (or `SARVAM_API_KEY` if preferred) with **Firebase (Cloud Firestore)** or **Supabase**:
+Copy `.env.example` to `.env.local` (never commit `.env.local`). Aangan uses **Gemini (`GEMINI_API_KEY`)** with **Firebase (Cloud Firestore)** or **Supabase**:
 
 ```env
-AI_PROVIDER=auto
 GEMINI_API_KEY=your_gemini_api_key
 DATABASE_PROVIDER=auto
 
@@ -118,7 +117,7 @@ Open `http://localhost:3000`.
 
 - **Vercel** ([`vercel.ts`](vercel.ts)):
   1. Push to GitHub and import the repository in Vercel.
-  2. Add `GEMINI_API_KEY` (or `SARVAM_API_KEY`) and your Firebase env vars (`FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`, optional `FIREBASE_STORAGE_BUCKET`) — or Supabase env vars — as **Secret** environment variables.
+  2. Add `GEMINI_API_KEY` and your Firebase env vars (`FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`, optional `FIREBASE_STORAGE_BUCKET`) — or Supabase env vars — as **Secret** environment variables.
   3. Deploy (`vercel --prod` or Git integration).
 
 - **Render** ([`render.yaml`](render.yaml)):
@@ -130,18 +129,17 @@ Open `http://localhost:3000`.
 
 ## Reliability & Safety
 
-- **Unguessable token links**: Coordinator (`/c/[token]`), Member (`/m/[token]`), and Elder (`/e/[token]`) routes hash tokens with SHA-256; Supabase RLS blocks anonymous client queries.
+- **Unguessable token links**: Coordinator (`/c/[token]`), Member (`/m/[token]`), and Elder (`/e/[token]`) routes hash tokens with SHA-256; locked Firestore/Storage rules and Supabase RLS block anonymous client queries.
 - **Rate limiting**: Public routes (`/api/stt`, `/api/notes`, `/api/demo`, `/api/courtyards`, `/api/documents`, `/api/dictate`) enforce per-IP sliding-window limits.
 - **Browser audio compatibility**: `MediaRecorder` negotiates `audio/webm;codecs=opus` -> `audio/webm` -> `audio/mp4` -> `audio/ogg` and normalizes MIME headers server-side.
 - **Typed fallback & retries**: Plain-language errors with one-tap retry, plus a typed-text note input if microphone permission is denied.
-- **Document AI safety**: Strictly reads printed text without medical diagnosis and displays/speaks *"Please confirm with a doctor or family."*
-- **Deletion**: Individual notes and entire courtyards can be permanently deleted, removing both Postgres rows and private Storage objects.
+- **Document scan safety**: Strictly reads printed text without medical diagnosis and displays/speaks *"Please confirm with a doctor or family."*
+- **Deletion**: Individual notes and entire courtyards can be permanently deleted, removing both database records and private storage/blob objects.
 
 ---
 
 ## Known Limitations
 
-- **30-second voice clip cap**: Saaras v4 synchronous REST (`POST /speech-to-text`) and Dictate clip (`POST /v2/dictate`) cap recordings at 30 seconds; the UI auto-stops cleanly at 29.5s. Longer audio would require the async Batch / Job APIs.
-- **Document AI latency**: Sarvam Document AI runs asynchronously and polls every ~3.5 seconds, typically taking 5–20 seconds depending on image resolution.
-- **SDK type lag on Dec 2026 voices**: `sarvamai@1.1.25` omits newer Dec 2026 v4 speaker literals from its TypeScript union (landing in `1.1.26`), so `src/lib/sarvam/tts.ts` casts validated OpenAPI speaker IDs cleanly.
+- **30-second voice clip cap**: Recordings auto-stop at 29.5s to stay well below serverless body limits (4.5 MB) and keep uploads fast on mobile networks.
+- **Firestore blob cache cap**: When `FIREBASE_STORAGE_BUCKET` is not active on a Firebase Spark project, inline audio blobs fall back to Firestore `media_blobs` up to 700 KB per object.
 - **Rate limiter scope**: The built-in sliding-window limiter is in-memory per serverless instance; for high-traffic production, swap `src/lib/rate-limit.ts` to Upstash Redis (`@upstash/ratelimit`).

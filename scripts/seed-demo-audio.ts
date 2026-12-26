@@ -28,9 +28,7 @@ function loadEnvLocal() {
 async function main() {
   loadEnvLocal();
   if (!isAiConfigured()) {
-    console.error(
-      "ERROR: Neither GEMINI_API_KEY nor SARVAM_API_KEY is set in .env.local."
-    );
+    console.error("ERROR: GEMINI_API_KEY is not set in .env.local.");
     process.exit(1);
   }
 

@@ -33,10 +33,9 @@ interface CreatedMemberLink {
 
 interface HealthStatus {
   ok: boolean;
-  aiProvider?: "gemini" | "sarvam" | null;
+  aiProvider?: "gemini" | null;
   aiConfigured?: boolean;
   geminiConfigured?: boolean;
-  sarvamConfigured: boolean;
   databaseProvider?: "firebase" | "supabase" | null;
   databaseConfigured?: boolean;
   firebaseConfigured?: boolean;
@@ -229,7 +228,7 @@ export function LandingWorkspace() {
       if (!res.ok || !payload.coordinatorToken) {
         setDemoError(
           payload.error ??
-            "Could not open the demo family right now. Configure GEMINI_API_KEY (or SARVAM_API_KEY) and Firebase or Supabase env vars."
+            "Could not open the demo family right now. Configure GEMINI_API_KEY and Firebase or Supabase env vars."
         );
         return;
       }
@@ -331,9 +330,7 @@ export function LandingWorkspace() {
   };
 
   const previewSample = PREVIEW_SAMPLES[previewLang] ?? PREVIEW_SAMPLES["en-IN"];
-  const aiReady = Boolean(
-    health?.aiConfigured || health?.geminiConfigured || health?.sarvamConfigured
-  );
+  const aiReady = Boolean(health?.aiConfigured || health?.geminiConfigured);
   const dbReady = Boolean(
     health?.databaseConfigured || health?.firebaseConfigured || health?.supabaseConfigured
   );
@@ -347,9 +344,7 @@ export function LandingWorkspace() {
   const activeStatusLabel =
     health?.aiProvider === "gemini"
       ? `Gemini AI · ${activeDbLabel}`
-      : health?.aiProvider === "sarvam"
-        ? `Sarvam AI · ${activeDbLabel}`
-        : activeDbLabel;
+      : activeDbLabel;
 
   return (
     <div className="space-y-16">
@@ -840,7 +835,7 @@ export function LandingWorkspace() {
 
       <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E6E2DA] pt-6 text-xs text-[#9C978E]">
         <span>
-          11 Indian languages · Gemini AI (with optional Sarvam fallback) · Firebase &amp; Supabase
+          11 Indian languages · Gemini AI · Firebase &amp; Supabase
         </span>
         <span>Server-side keys only · One-click courtyard deletion</span>
       </footer>

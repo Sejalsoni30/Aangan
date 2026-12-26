@@ -12,7 +12,6 @@ import { NotFoundAccessError, resolveAccessToken } from "@/lib/courtyard-service
 import { getDbAdmin } from "@/lib/db/server";
 import { uploadPrivateBytes } from "@/lib/db/storage";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
-import { submitDocumentExtractJob } from "@/lib/sarvam/doc-ai";
 import type { DocumentRow } from "@/lib/types";
 
 const MAX_DOC_BYTES = 4.5 * 1024 * 1024;
@@ -103,8 +102,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const aiProvider = resolveAiProvider();
-    if (!aiProvider) {
+    if (!resolveAiProvider()) {
       throw new AiConfigError();
     }
 
@@ -117,106 +115,67 @@ export async function POST(request: Request) {
     const buffer = Buffer.from(await file.arrayBuffer());
     const db = getDbAdmin();
 
-    if (aiProvider === "gemini") {
-      const docId = randomUUID();
-      let storagePath: string | null = null;
-      try {
-        const candidatePath = `courtyards/${resolved.courtyard.id}/documents/${docId}-${format.filename}`;
-        await uploadPrivateBytes(candidatePath, buffer, format.contentType);
-        storagePath = candidatePath;
-      } catch {
-        // Proceed even if photo bytes exceed blob cache
-      }
-
-      const { extracted, englishReadback } = await extractDocumentSyncWithGemini({
-        buffer,
-        contentType: format.contentType,
-      });
-
-      const translated = await translateFamilyText({
-        text: englishReadback,
-        sourceLanguageCode: "en-IN",
-        targetLanguageCode: languageCode,
-        speakerGender: resolved.viewer.speaker_gender,
-        preferFormal: true,
-      });
-
-      let readbackAudioPath: string | null = null;
-      try {
-        const tts = await synthesizeSpeech({
-          text: translated.translatedText,
-          languageCode,
-          speakerGender: resolved.viewer.speaker_gender,
-          pace: 0.9,
-        });
-        const ext = extensionForAudioContentType(tts.contentType);
-        const audioPath = `courtyards/${resolved.courtyard.id}/documents/${docId}-readback.${ext}`;
-        await uploadPrivateBytes(audioPath, tts.audioBuffer, tts.contentType);
-        readbackAudioPath = audioPath;
-      } catch {
-        // Non-fatal; text readback is still available
-      }
-
-      const { data: docRow, error: insertErr } = await db
-        .from<DocumentRow>("documents")
-        .insert({
-          id: docId,
-          courtyard_id: resolved.courtyard.id,
-          member_id: resolved.viewer.id,
-          sarvam_job_id: `gemini-${docId}`,
-          storage_path: storagePath,
-          language_code: languageCode,
-          status: "completed",
-          extracted_json: extracted,
-          readback_text: translated.translatedText,
-          readback_audio_path: readbackAudioPath,
-        })
-        .select("*")
-        .single();
-
-      if (insertErr || !docRow) {
-        throw new Error(insertErr?.message ?? "Failed to save scanned document.");
-      }
-
-      metric("documents.submitted", 1, { outcome: "success", provider: "gemini" });
-      return Response.json({ document: docRow }, { status: 201 });
-    }
-
-    // Async Sarvam Document AI fallback when Sarvam is active
-    const job = await submitDocumentExtractJob({
-      buffer,
-      filename: format.filename,
-      contentType: format.contentType,
-      languageCode,
-    });
-
+    const docId = randomUUID();
     let storagePath: string | null = null;
     try {
-      const candidatePath = `courtyards/${resolved.courtyard.id}/documents/${job.jobId}-${format.filename}`;
+      const candidatePath = `courtyards/${resolved.courtyard.id}/documents/${docId}-${format.filename}`;
       await uploadPrivateBytes(candidatePath, buffer, format.contentType);
       storagePath = candidatePath;
     } catch {
-      // Proceed even if storage upload fails
+      // Proceed even if photo bytes exceed blob cache
+    }
+
+    const { extracted, englishReadback } = await extractDocumentSyncWithGemini({
+      buffer,
+      contentType: format.contentType,
+    });
+
+    const translated = await translateFamilyText({
+      text: englishReadback,
+      sourceLanguageCode: "en-IN",
+      targetLanguageCode: languageCode,
+      speakerGender: resolved.viewer.speaker_gender,
+      preferFormal: true,
+    });
+
+    let readbackAudioPath: string | null = null;
+    try {
+      const tts = await synthesizeSpeech({
+        text: translated.translatedText,
+        languageCode,
+        speakerGender: resolved.viewer.speaker_gender,
+        pace: 0.9,
+      });
+      const ext = extensionForAudioContentType(tts.contentType);
+      const audioPath = `courtyards/${resolved.courtyard.id}/documents/${docId}-readback.${ext}`;
+      await uploadPrivateBytes(audioPath, tts.audioBuffer, tts.contentType);
+      readbackAudioPath = audioPath;
+    } catch {
+      // Non-fatal; text readback is still available
     }
 
     const { data: docRow, error: insertErr } = await db
       .from<DocumentRow>("documents")
       .insert({
+        id: docId,
         courtyard_id: resolved.courtyard.id,
         member_id: resolved.viewer.id,
-        sarvam_job_id: job.jobId,
+        sarvam_job_id: `gemini-${docId}`,
         storage_path: storagePath,
         language_code: languageCode,
-        status: job.status,
+        status: "completed",
+        extracted_json: extracted,
+        readback_text: translated.translatedText,
+        readback_audio_path: readbackAudioPath,
       })
       .select("*")
       .single();
 
     if (insertErr || !docRow) {
-      throw new Error(insertErr?.message ?? "Failed to save document job.");
+      throw new Error(insertErr?.message ?? "Failed to save scanned document.");
     }
 
-    metric("documents.submitted", 1, { outcome: "success", provider: "sarvam" });
+    metric("documents.submitted", 1, { outcome: "success", provider: "gemini" });
     return Response.json({ document: docRow }, { status: 201 });
   } catch (err) {
     if (err instanceof NotFoundAccessError) {

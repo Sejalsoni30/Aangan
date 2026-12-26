@@ -1,9 +1,5 @@
 import { connection } from "next/server";
-import {
-  isAiConfigured,
-  isSarvamConfigured,
-  resolveAiProvider,
-} from "@/lib/ai/config";
+import { isAiConfigured, resolveAiProvider } from "@/lib/ai/config";
 import {
   isDatabaseConfigured,
   resolveDatabaseProvider,
@@ -20,7 +16,6 @@ export async function GET() {
     aiProvider: resolveAiProvider(),
     aiConfigured: isAiConfigured(),
     geminiConfigured: isGeminiConfigured(),
-    sarvamConfigured: isSarvamConfigured(),
     databaseProvider: resolveDatabaseProvider(),
     databaseConfigured: isDatabaseConfigured(),
     firebaseConfigured: isFirebaseConfigured(),

@@ -47,7 +47,7 @@ async function run() {
   loadEnvLocal();
 
   if (!isAiConfigured()) {
-    console.error("ERROR: GEMINI_API_KEY (or SARVAM_API_KEY) is not set in .env.local or environment.");
+    console.error("ERROR: GEMINI_API_KEY is not set in .env.local or environment.");
     process.exit(1);
   }
 

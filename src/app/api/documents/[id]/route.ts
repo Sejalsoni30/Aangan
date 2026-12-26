@@ -1,18 +1,7 @@
 import { z } from "zod";
-import {
-  mapAiError,
-  scoreThreadUrgency,
-  synthesizeSpeech,
-  translateFamilyText,
-} from "@/lib/ai/service";
-import { extensionForAudioContentType } from "@/lib/audio/format";
+import { mapAiError, scoreThreadUrgency } from "@/lib/ai/service";
 import { NotFoundAccessError, resolveAccessToken } from "@/lib/courtyard-service";
 import { getDbAdmin } from "@/lib/db/server";
-import { uploadPrivateBytes } from "@/lib/db/storage";
-import {
-  checkDocumentJob,
-  DOCUMENT_SAFETY_DISCLAIMER,
-} from "@/lib/sarvam/doc-ai";
 import type { DocumentRow, ThreadRow } from "@/lib/types";
 
 const ShareDocSchema = z.object({
@@ -45,79 +34,7 @@ export async function GET(
       return Response.json({ error: "Document not found." }, { status: 404 });
     }
 
-    if (
-      ["completed", "partially_completed", "failed", "rejected"].includes(
-        docRow.status
-      ) &&
-      docRow.readback_text
-    ) {
-      return Response.json({ document: docRow });
-    }
-
-    const checked = await checkDocumentJob(docRow.sarvam_job_id);
-    if (!["completed", "partially_completed", "failed", "rejected"].includes(checked.status)) {
-      if (checked.status !== docRow.status) {
-        await db
-          .from<DocumentRow>("documents")
-          .update({ status: checked.status })
-          .eq("id", docRow.id);
-      }
-      return Response.json({
-        document: { ...docRow, status: checked.status },
-      });
-    }
-
-    if (checked.status === "failed" || checked.status === "rejected") {
-      const { data: failedRow } = await db
-        .from<DocumentRow>("documents")
-        .update({ status: checked.status })
-        .eq("id", docRow.id)
-        .select("*")
-        .single();
-      return Response.json({ document: failedRow ?? { ...docRow, status: checked.status } });
-    }
-
-    const targetLang = docRow.language_code || resolved.viewer.language_code;
-    const englishReadback =
-      checked.englishReadback ?? `Paper scanned. ${DOCUMENT_SAFETY_DISCLAIMER}`;
-
-    const translated = await translateFamilyText({
-      text: englishReadback,
-      sourceLanguageCode: "en-IN",
-      targetLanguageCode: targetLang,
-      speakerGender: resolved.viewer.speaker_gender,
-      preferFormal: true,
-    });
-
-    let readbackAudioPath: string | null = null;
-    try {
-      const tts = await synthesizeSpeech({
-        text: translated.translatedText,
-        languageCode: targetLang,
-        speakerGender: resolved.viewer.speaker_gender,
-        pace: 0.9,
-      });
-      const ext = extensionForAudioContentType(tts.contentType);
-      const audioPath = `courtyards/${resolved.courtyard.id}/documents/${docRow.id}-readback.${ext}`;
-      await uploadPrivateBytes(audioPath, tts.audioBuffer, tts.contentType);
-      readbackAudioPath = audioPath;
-    } catch {
-      // Non-fatal; text readback is still available
-    }
-
-    const { data: updatedDoc } = await db
-      .from<DocumentRow>("documents")
-      .update({
-        status: checked.status,
-        extracted_json: checked.extracted,
-        readback_text: translated.translatedText,
-        readback_audio_path: readbackAudioPath,
-      })
-      .eq("id", docRow.id)
-      .select("*")
-      .single();
-
-    return Response.json({ document: updatedDoc });
+    return Response.json({ document: docRow });
   } catch (err) {
     if (err instanceof NotFoundAccessError) {
       return Response.json({ error: err.message }, { status: 404 });
