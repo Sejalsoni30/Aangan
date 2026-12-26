@@ -22,6 +22,7 @@ import {
 import { generateAccessToken, hashAccessToken } from "@/lib/tokens";
 import type {
   CallPriorityCard,
+  CallRecapRow,
   CourtyardRow,
   CourtyardSnapshot,
   DocumentRow,
@@ -145,31 +146,42 @@ export async function getCourtyardSnapshot(
       ? overrideLang
       : resolved.viewer.language_code;
 
-  const [{ data: noteRows }, { data: threadRows }, { data: docRows }, { data: briefRows }] =
-    await Promise.all([
-      supabase
-        .from("notes")
-        .select("*")
-        .eq("courtyard_id", resolved.courtyard.id)
-        .order("created_at", { ascending: false })
-        .limit(40),
-      supabase
-        .from("threads")
-        .select("*")
-        .eq("courtyard_id", resolved.courtyard.id)
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("documents")
-        .select("*")
-        .eq("courtyard_id", resolved.courtyard.id)
-        .order("created_at", { ascending: false })
-        .limit(20),
-      supabase
-        .from("call_briefs")
-        .select("*")
-        .eq("courtyard_id", resolved.courtyard.id)
-        .eq("viewer_language", viewerLang),
-    ]);
+  const [
+    { data: noteRows },
+    { data: threadRows },
+    { data: docRows },
+    { data: briefRows },
+    { data: recapRows },
+  ] = await Promise.all([
+    supabase
+      .from("notes")
+      .select("*")
+      .eq("courtyard_id", resolved.courtyard.id)
+      .order("created_at", { ascending: false })
+      .limit(40),
+    supabase
+      .from("threads")
+      .select("*")
+      .eq("courtyard_id", resolved.courtyard.id)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("documents")
+      .select("*")
+      .eq("courtyard_id", resolved.courtyard.id)
+      .order("created_at", { ascending: false })
+      .limit(20),
+    supabase
+      .from("call_briefs")
+      .select("*")
+      .eq("courtyard_id", resolved.courtyard.id)
+      .eq("viewer_language", viewerLang),
+    supabase
+      .from("call_recaps")
+      .select("*")
+      .eq("courtyard_id", resolved.courtyard.id)
+      .order("created_at", { ascending: false })
+      .limit(12),
+  ]);
 
   const notes = (noteRows ?? []) as Array<{
     id: string;
@@ -361,6 +373,36 @@ export async function getCourtyardSnapshot(
       : {}),
   }));
 
+  const recaps: CallRecapRow[] = (
+    (recapRows ?? []) as Array<{
+      id: string;
+      courtyard_id: string;
+      member_id: string | null;
+      target_member_id: string | null;
+      clean_text: string;
+      corrections: Array<{ original?: string; corrected?: string }> | null;
+      applied_updates: {
+        closed_thread_ids?: string[];
+        created_thread_id?: string | null;
+      } | null;
+      created_at: string;
+    }>
+  ).map((recap) => ({
+    id: recap.id,
+    courtyard_id: recap.courtyard_id,
+    member_id: recap.member_id,
+    target_member_id: recap.target_member_id,
+    author_name:
+      (recap.member_id ? memberById.get(recap.member_id)?.name : null) ?? "Family",
+    target_member_name: recap.target_member_id
+      ? (memberById.get(recap.target_member_id)?.name ?? null)
+      : null,
+    clean_text: recap.clean_text,
+    corrections: Array.isArray(recap.corrections) ? recap.corrections : [],
+    applied_updates: recap.applied_updates ?? {},
+    created_at: recap.created_at,
+  }));
+
   return {
     courtyard: {
       id: resolved.courtyard.id,
@@ -388,6 +430,7 @@ export async function getCourtyardSnapshot(
     threads,
     callQueue,
     documents,
+    recaps,
   };
 }
 

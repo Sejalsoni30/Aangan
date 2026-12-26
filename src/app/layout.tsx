@@ -3,9 +3,34 @@ import { PwaRegister } from "@/components/PwaRegister";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Aangan — Family Voice Bridge",
+  title: {
+    default: "Aangan — Family Voice Bridge",
+    template: "%s · Aangan",
+  },
   description:
-    "Hear your family in your own language and know why to call today.",
+    "Hear your family in your own language and know when to call. Built across 11 Indian languages on Sarvam AI.",
+  applicationName: "Aangan",
+  keywords: [
+    "family voice notes",
+    "Indian languages",
+    "Sarvam AI",
+    "voice bridge",
+    "elder care",
+  ],
+  openGraph: {
+    title: "Aangan — Hear your family. Know when to call.",
+    description:
+      "Short voice notes across 11 Indian languages, spoken in each listener's own tongue—turning quiet updates into one clear call today.",
+    type: "website",
+    locale: "en_IN",
+    siteName: "Aangan",
+  },
+  twitter: {
+    card: "summary",
+    title: "Aangan — Family Voice Bridge",
+    description:
+      "Short voice notes across 11 Indian languages, spoken in each listener's own tongue.",
+  },
   manifest: "/manifest.webmanifest",
   icons: {
     icon: "/icon.svg",

@@ -1,8 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ElderSkeleton } from "@/components/CourtyardSkeleton";
 import { DocumentScanner } from "@/components/DocumentScanner";
-import { MicIcon, PauseIcon, PlayIcon, StopIcon, VolumeIcon } from "@/components/Icons";
+import {
+  MicIcon,
+  PauseIcon,
+  PlayIcon,
+  StopIcon,
+  VolumeIcon,
+} from "@/components/Icons";
 import {
   extensionForMime,
   pickSupportedRecorderMime,
@@ -14,6 +21,8 @@ interface ElderViewProps {
   token: string;
 }
 
+const ELDER_BARS = 10;
+
 export function ElderView({ token }: ElderViewProps) {
   const [snapshot, setSnapshot] = useState<CourtyardSnapshot | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -21,6 +30,7 @@ export function ElderView({ token }: ElderViewProps) {
     "idle" | "recording" | "sending" | "sent" | "error"
   >("idle");
   const [recordSeconds, setRecordSeconds] = useState(0);
+  const [levels, setLevels] = useState<number[]>(() => Array(ELDER_BARS).fill(0.2));
   const [recordError, setRecordError] = useState<string | null>(null);
   const [micDenied, setMicDenied] = useState(false);
   const [typedText, setTypedText] = useState("");
@@ -34,6 +44,8 @@ export function ElderView({ token }: ElderViewProps) {
   const autoStopRef = useRef<number | null>(null);
   const startedAtRef = useRef<number>(0);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const rafRef = useRef<number | null>(null);
 
   const fetchSnapshot = useCallback(async () => {
     try {
@@ -82,6 +94,10 @@ export function ElderView({ token }: ElderViewProps) {
       window.clearTimeout(autoStopRef.current);
       autoStopRef.current = null;
     }
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
   }, []);
 
   const stopTracks = useCallback(() => {
@@ -89,6 +105,11 @@ export function ElderView({ token }: ElderViewProps) {
       for (const t of streamRef.current.getTracks()) t.stop();
       streamRef.current = null;
     }
+    if (audioCtxRef.current) {
+      void audioCtxRef.current.close().catch(() => undefined);
+      audioCtxRef.current = null;
+    }
+    setLevels(Array(ELDER_BARS).fill(0.2));
   }, []);
 
   useEffect(() => {
@@ -192,6 +213,38 @@ export function ElderView({ token }: ElderViewProps) {
     }
   }, [clearTimers, stopTracks]);
 
+  const startMeter = useCallback((stream: MediaStream) => {
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext })
+          .webkitAudioContext;
+      if (!AudioCtx) return;
+
+      const ctx = new AudioCtx();
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 64;
+      const source = ctx.createMediaStreamSource(stream);
+      source.connect(analyser);
+      audioCtxRef.current = ctx;
+
+      const data = new Uint8Array(analyser.frequencyBinCount);
+      const step = () => {
+        analyser.getByteFrequencyData(data);
+        const nextBars: number[] = [];
+        for (let i = 0; i < ELDER_BARS; i++) {
+          const val = data[i + 1] ?? data[i] ?? 0;
+          nextBars.push(Math.max(0.2, Math.min(1, val / 160)));
+        }
+        setLevels(nextBars);
+        rafRef.current = window.requestAnimationFrame(step);
+      };
+      rafRef.current = window.requestAnimationFrame(step);
+    } catch {
+      // Safe fallback when AudioContext is restricted
+    }
+  }, []);
+
   const startRecording = async () => {
     setRecordError(null);
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
@@ -236,6 +289,7 @@ export function ElderView({ token }: ElderViewProps) {
       startedAtRef.current = Date.now();
       setRecordSeconds(0);
       setRecordState("recording");
+      startMeter(stream);
       rec.start(250);
 
       timerRef.current = window.setInterval(() => {
@@ -267,11 +321,7 @@ export function ElderView({ token }: ElderViewProps) {
   }
 
   if (!snapshot) {
-    return (
-      <main className="mx-auto flex min-h-screen w-full max-w-md flex-col items-center justify-center bg-[#FAF9F6] px-5 text-[#141413]">
-        <p className="text-xl font-semibold">Loading…</p>
-      </main>
-    );
+    return <ElderSkeleton />;
   }
 
   return (
@@ -323,9 +373,20 @@ export function ElderView({ token }: ElderViewProps) {
               : ui.recordButton}
         </span>
         {recordState === "recording" && (
-          <span className="font-mono text-lg font-semibold">
-            {recordSeconds.toFixed(0)}s / 30s
-          </span>
+          <div className="flex flex-col items-center gap-2">
+            <div aria-hidden="true" className="flex h-6 items-center gap-1.5">
+              {levels.map((level, idx) => (
+                <span
+                  key={idx}
+                  className="w-1.5 rounded-full bg-white/90 transition-[height] duration-75"
+                  style={{ height: `${Math.round(level * 22)}px` }}
+                />
+              ))}
+            </div>
+            <span className="font-mono text-lg font-semibold tabular-nums">
+              {recordSeconds.toFixed(0)}s / 30s
+            </span>
+          </div>
         )}
       </button>
 

@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { CourtyardClient } from "@/components/CourtyardClient";
+import { CourtyardSkeleton } from "@/components/CourtyardSkeleton";
 
 async function MemberPageInner({
   params,
@@ -14,13 +15,7 @@ export default function MemberPage(props: {
   params: Promise<{ token: string }>;
 }) {
   return (
-    <Suspense
-      fallback={
-        <main className="mx-auto flex max-w-3xl flex-1 items-center justify-center px-4">
-          <p className="text-base font-medium text-[#57534E]">Loading family courtyard…</p>
-        </main>
-      }
-    >
+    <Suspense fallback={<CourtyardSkeleton />}>
       <MemberPageInner params={props.params} />
     </Suspense>
   );

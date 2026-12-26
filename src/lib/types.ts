@@ -93,6 +93,22 @@ export interface DocumentRow {
   created_at: string;
 }
 
+export interface CallRecapRow {
+  id: string;
+  courtyard_id: string;
+  member_id: string | null;
+  target_member_id: string | null;
+  author_name: string;
+  target_member_name: string | null;
+  clean_text: string;
+  corrections: Array<{ original?: string; corrected?: string }>;
+  applied_updates: {
+    closed_thread_ids?: string[];
+    created_thread_id?: string | null;
+  };
+  created_at: string;
+}
+
 export interface CourtyardSnapshot {
   courtyard: {
     id: string;
@@ -108,4 +124,5 @@ export interface CourtyardSnapshot {
   threads: ThreadRow[];
   callQueue: CallPriorityCard[];
   documents: DocumentRow[];
+  recaps: CallRecapRow[];
 }

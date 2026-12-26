@@ -3,13 +3,21 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { CallTodayCard } from "@/components/CallTodayCard";
+import { CourtyardSkeleton } from "@/components/CourtyardSkeleton";
 import { DocumentScanner } from "@/components/DocumentScanner";
+import { CheckIcon, CopyIcon, ShareIcon } from "@/components/Icons";
 import { NoteCard } from "@/components/NoteCard";
 import { RecapDictateModal } from "@/components/RecapDictateModal";
 import { VoiceRecorder } from "@/components/VoiceRecorder";
 import { getUiStrings } from "@/lib/i18n/strings";
 import { AANGAN_LANGUAGES, getLanguageDisplayName } from "@/lib/languages";
-import type { CallPriorityCard, CourtyardSnapshot, MemberRole, SpeakerGender } from "@/lib/types";
+import type {
+  CallPriorityCard,
+  CourtyardSnapshot,
+  MemberRole,
+  SpeakerGender,
+  ThreadCategory,
+} from "@/lib/types";
 
 interface CourtyardClientProps {
   token: string;
@@ -17,15 +25,28 @@ interface CourtyardClientProps {
 }
 
 type TabKey = "today" | "threads" | "scan" | "family";
+type CategoryFilter = "all" | ThreadCategory;
+
+const THREAD_FILTERS: Array<{ key: CategoryFilter; label: string }> = [
+  { key: "all", label: "All" },
+  { key: "health", label: "Health" },
+  { key: "event", label: "Events" },
+  { key: "worry", label: "Worries" },
+  { key: "request", label: "Requests" },
+  { key: "good_news", label: "Good news" },
+];
 
 export function CourtyardClient({ token, mode }: CourtyardClientProps) {
   const [snapshot, setSnapshot] = useState<CourtyardSnapshot | null>(null);
   const [langOverride, setLangOverride] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<TabKey>("today");
+  const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
   const [recapTarget, setRecapTarget] = useState<CallPriorityCard | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [confirmDeleteCourtyard, setConfirmDeleteCourtyard] = useState(false);
   const [deletingCourtyard, setDeletingCourtyard] = useState(false);
   const [deleted, setDeleted] = useState(false);
 
@@ -36,6 +57,14 @@ export function CourtyardClient({ token, mode }: CourtyardClientProps) {
   const [newRole, setNewRole] = useState<MemberRole>("member");
   const [newPhone, setNewPhone] = useState("");
   const [addingMember, setAddingMember] = useState(false);
+  const [addMemberError, setAddMemberError] = useState<string | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => {
+      setToast((curr) => (curr === msg ? null : curr));
+    }, 2400);
+  }, []);
 
   const loadSnapshot = useCallback(
     async (explicitLang?: string | null) => {
@@ -88,19 +117,32 @@ export function CourtyardClient({ token, mode }: CourtyardClientProps) {
   const handleLanguageChange = async (nextLang: string) => {
     setLangOverride(nextLang);
     await loadSnapshot(nextLang);
+    showToast(`Switched view to ${getLanguageDisplayName(nextLang)}`);
   };
 
-  const copyLink = async (id: string, path: string) => {
+  const copyLink = async (id: string, path: string, label?: string) => {
     const fullUrl = `${window.location.origin}${path}`;
     await navigator.clipboard.writeText(fullUrl);
     setCopiedId(id);
+    showToast(label ? `Copied ${label} link` : "Link copied");
     window.setTimeout(() => setCopiedId(null), 2000);
+  };
+
+  const shareWhatsApp = (memberName: string, path: string) => {
+    const fullUrl = `${window.location.origin}${path}`;
+    const text = `Namaste ${memberName} — open your private Aangan family voice link (no login required): ${fullUrl}`;
+    window.open(
+      `https://wa.me/?text=${encodeURIComponent(text)}`,
+      "_blank",
+      "noopener,noreferrer"
+    );
   };
 
   const handleAddMember = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName.trim() || !newRelation.trim()) return;
     setAddingMember(true);
+    setAddMemberError(null);
     try {
       const res = await fetch(`/api/courtyards/${encodeURIComponent(token)}`, {
         method: "POST",
@@ -114,27 +156,35 @@ export function CourtyardClient({ token, mode }: CourtyardClientProps) {
           phone: newPhone.trim() || undefined,
         }),
       });
-      if (res.ok) {
-        setNewName("");
-        setNewRelation("");
-        setNewPhone("");
-        await loadSnapshot();
+      const payload = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setAddMemberError(payload.error ?? "Could not add family member.");
+        return;
       }
+      const addedName = newName.trim();
+      setNewName("");
+      setNewRelation("");
+      setNewPhone("");
+      await loadSnapshot();
+      showToast(`${addedName} added to family`);
+    } catch {
+      setAddMemberError("Network error adding member. Please retry.");
     } finally {
       setAddingMember(false);
     }
   };
 
   const handleDeleteCourtyard = async () => {
-    if (!window.confirm("Delete this entire courtyard and all recordings permanently?")) {
-      return;
-    }
     setDeletingCourtyard(true);
     try {
       const res = await fetch(`/api/courtyards/${encodeURIComponent(token)}`, {
         method: "DELETE",
       });
-      if (res.ok) setDeleted(true);
+      if (res.ok) {
+        setDeleted(true);
+      } else {
+        showToast("Could not delete courtyard");
+      }
     } finally {
       setDeletingCourtyard(false);
     }
@@ -147,6 +197,7 @@ export function CourtyardClient({ token, mode }: CourtyardClientProps) {
       body: JSON.stringify({ token, status: nextStatus }),
     });
     await loadSnapshot();
+    showToast(nextStatus === "done" ? "Thread marked done" : "Thread reopened");
   };
 
   if (deleted) {
@@ -167,11 +218,7 @@ export function CourtyardClient({ token, mode }: CourtyardClientProps) {
   }
 
   if (loading && !snapshot) {
-    return (
-      <main className="mx-auto flex max-w-2xl flex-1 items-center justify-center px-5">
-        <p className="text-sm text-[#6B6862]">Opening courtyard…</p>
-      </main>
-    );
+    return <CourtyardSkeleton />;
   }
 
   if (error && !snapshot) {
@@ -204,16 +251,31 @@ export function CourtyardClient({ token, mode }: CourtyardClientProps) {
   const ui = getUiStrings(activeLang);
   const openThreads = snapshot.threads.filter((t) => t.status === "open");
   const doneThreads = snapshot.threads.filter((t) => t.status === "done");
+  const filteredOpenThreads =
+    categoryFilter === "all"
+      ? openThreads
+      : openThreads.filter((t) => t.category === categoryFilter);
 
   const tabs: Array<{ key: TabKey; label: string; count?: number }> = [
     { key: "today", label: "Today" },
     { key: "threads", label: "Threads", count: openThreads.length },
-    { key: "scan", label: "Scan" },
+    { key: "scan", label: "Scan", count: snapshot.documents.length || undefined },
     ...(mode === "coordinator" ? [{ key: "family" as const, label: "Family" }] : []),
   ];
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 py-6 sm:px-6 sm:py-10">
+      {/* Subtle Non-blocking Toast */}
+      {toast && (
+        <div
+          role="status"
+          className="fixed right-4 bottom-5 z-50 inline-flex items-center gap-2 rounded-full border border-[#CBE2D1] bg-[#141413] px-4 py-2 text-xs font-medium text-white shadow-sm"
+        >
+          <CheckIcon className="h-3.5 w-3.5 text-[#7AE5A3]" />
+          <span>{toast}</span>
+        </div>
+      )}
+
       {/* Minimalist Top Bar */}
       <header className="border-b border-[#E6E2DA] pb-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -226,7 +288,7 @@ export function CourtyardClient({ token, mode }: CourtyardClientProps) {
             </Link>
             {snapshot.courtyard.is_demo && (
               <span className="rounded-full border border-[#E6E2DA] bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#6B6862]">
-                Demo
+                Demo family
               </span>
             )}
           </div>
@@ -263,7 +325,7 @@ export function CourtyardClient({ token, mode }: CourtyardClientProps) {
                 <Link
                   key={m.id}
                   href={m.role === "elder" ? `/e/${m.access_token}` : `/m/${m.access_token}`}
-                  className="rounded-full border border-[#E6E2DA] bg-white px-3 py-1 text-xs font-medium text-[#141413] hover:border-[#C84B24]"
+                  className="rounded-full border border-[#E6E2DA] bg-white px-3 py-1 text-xs font-medium text-[#141413] transition-colors hover:border-[#C84B24]"
                 >
                   {m.name} {m.role === "elder" ? "(Elder)" : ""}
                 </Link>
@@ -324,7 +386,10 @@ export function CourtyardClient({ token, mode }: CourtyardClientProps) {
             <VoiceRecorder
               token={token}
               defaultLanguage={activeLang}
-              onSubmitted={() => loadSnapshot()}
+              onSubmitted={async () => {
+                await loadSnapshot();
+                showToast("Voice note shared with family");
+              }}
             />
 
             <section>
@@ -345,7 +410,10 @@ export function CourtyardClient({ token, mode }: CourtyardClientProps) {
                         mode === "coordinator" ||
                         note.author_member_id === snapshot.viewer.id
                       }
-                      onDeleted={() => loadSnapshot()}
+                      onDeleted={async () => {
+                        await loadSnapshot();
+                        showToast("Note deleted");
+                      }}
                     />
                   ))}
                 </div>
@@ -355,80 +423,164 @@ export function CourtyardClient({ token, mode }: CourtyardClientProps) {
         )}
 
         {activeTab === "threads" && (
-          <section className="rounded-2xl border border-[#E6E2DA] bg-white p-5">
-            <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6B6862]">
-              {ui.openThreadsTitle}
-            </h2>
-            {openThreads.length === 0 && doneThreads.length === 0 ? (
-              <p className="mt-3 text-sm text-[#6B6862]">
-                Grounded threads appear here automatically when a voice note mentions health, events, worries, requests, or good news.
-              </p>
-            ) : (
-              <div className="mt-3 divide-y divide-[#F0EDE6]">
-                {openThreads.map((t) => (
-                  <div
-                    key={t.id}
-                    className="flex flex-col gap-2 py-4 first:pt-1 sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-[#6B6862]">
-                        <span className="font-semibold text-[#141413]">
-                          {t.person_name}
-                        </span>
-                        <span>· {t.category.replace("_", " ")}</span>
-                        {t.stated_date && <span>· {t.stated_date}</span>}
-                        {t.prism_urgency_prob !== null && (
-                          <span className="text-[#1E6B43]">
-                            · {Math.round(t.prism_urgency_prob * 100)}% priority
-                          </span>
-                        )}
-                      </div>
-                      <p className="mt-1 text-sm font-medium text-[#141413]">
-                        {t.summary}
-                      </p>
-                      <p className="mt-1 text-xs italic text-[#9C978E]">
-                        &ldquo;{t.source_sentence}&rdquo;
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => void handleToggleThread(t.id, "done")}
-                      className="h-9 shrink-0 rounded-lg border border-[#E6E2DA] bg-[#FAF9F6] px-3.5 text-xs font-semibold text-[#141413] hover:bg-[#F2EFE9]"
-                    >
-                      {ui.doneButton}
-                    </button>
-                  </div>
-                ))}
-
-                {doneThreads.length > 0 && (
-                  <details className="pt-4">
-                    <summary className="cursor-pointer text-xs font-medium text-[#6B6862]">
-                      Completed ({doneThreads.length})
-                    </summary>
-                    <div className="mt-2 space-y-2">
-                      {doneThreads.map((t) => (
-                        <div
-                          key={t.id}
-                          className="flex items-center justify-between gap-2 py-1.5 text-xs text-[#6B6862]"
-                        >
-                          <span className="line-through">
-                            {t.person_name}: {t.summary}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => void handleToggleThread(t.id, "open")}
-                            className="font-medium text-[#C84B24]"
-                          >
-                            Reopen
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  </details>
-                )}
+          <div className="space-y-6">
+            <section className="rounded-2xl border border-[#E6E2DA] bg-white p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6B6862]">
+                  {ui.openThreadsTitle}
+                </h2>
+                <div className="flex flex-wrap gap-1.5">
+                  {THREAD_FILTERS.map((f) => {
+                    const count =
+                      f.key === "all"
+                        ? openThreads.length
+                        : openThreads.filter((t) => t.category === f.key).length;
+                    const active = categoryFilter === f.key;
+                    return (
+                      <button
+                        key={f.key}
+                        type="button"
+                        onClick={() => setCategoryFilter(f.key)}
+                        className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                          active
+                            ? "bg-[#141413] text-white"
+                            : "bg-[#FAF9F6] text-[#6B6862] hover:bg-[#F2EFE9] hover:text-[#141413]"
+                        }`}
+                      >
+                        {f.label}
+                        {count > 0 ? ` (${count})` : ""}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
+
+              {filteredOpenThreads.length === 0 && doneThreads.length === 0 ? (
+                <p className="mt-4 text-sm text-[#6B6862]">
+                  Grounded threads appear here automatically when a voice note mentions health, events, worries, requests, or good news.
+                </p>
+              ) : (
+                <div className="mt-4 divide-y divide-[#F0EDE6]">
+                  {filteredOpenThreads.length === 0 && (
+                    <p className="py-4 text-xs text-[#6B6862]">
+                      No open threads in this category.
+                    </p>
+                  )}
+
+                  {filteredOpenThreads.map((t) => (
+                    <div
+                      key={t.id}
+                      className="flex flex-col gap-2 py-4 first:pt-1 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-[#6B6862]">
+                          <span className="font-semibold text-[#141413]">
+                            {t.person_name}
+                          </span>
+                          <span>· {t.category.replace("_", " ")}</span>
+                          {t.stated_date && <span>· {t.stated_date}</span>}
+                          {t.prism_urgency_prob !== null && (
+                            <span className="text-[#1E6B43]">
+                              · {Math.round(t.prism_urgency_prob * 100)}% priority
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-1 text-sm font-medium text-[#141413]">
+                          {t.summary}
+                        </p>
+                        <p className="mt-1 text-xs italic text-[#9C978E]">
+                          &ldquo;{t.source_sentence}&rdquo;
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void handleToggleThread(t.id, "done")}
+                        className="h-9 shrink-0 rounded-lg border border-[#E6E2DA] bg-[#FAF9F6] px-3.5 text-xs font-semibold text-[#141413] hover:bg-[#F2EFE9]"
+                      >
+                        {ui.doneButton}
+                      </button>
+                    </div>
+                  ))}
+
+                  {doneThreads.length > 0 && (
+                    <details className="pt-4">
+                      <summary className="cursor-pointer text-xs font-medium text-[#6B6862]">
+                        Completed ({doneThreads.length})
+                      </summary>
+                      <div className="mt-2 space-y-2">
+                        {doneThreads.map((t) => (
+                          <div
+                            key={t.id}
+                            className="flex items-center justify-between gap-2 py-1.5 text-xs text-[#6B6862]"
+                          >
+                            <span className="line-through">
+                              {t.person_name}: {t.summary}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => void handleToggleThread(t.id, "open")}
+                              className="font-medium text-[#C84B24]"
+                            >
+                              Reopen
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </details>
+                  )}
+                </div>
+              )}
+            </section>
+
+            {/* Post-call Dictate Recaps History */}
+            {snapshot.recaps.length > 0 && (
+              <section className="rounded-2xl border border-[#E6E2DA] bg-white p-5">
+                <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6B6862]">
+                  Recent Call Recaps (Dictate)
+                </h3>
+                <div className="mt-3 divide-y divide-[#F0EDE6]">
+                  {snapshot.recaps.map((recap) => (
+                    <div key={recap.id} className="py-3 first:pt-1 last:pb-0">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6B6862]">
+                        <span>
+                          <strong className="text-[#141413]">
+                            {recap.author_name}
+                          </strong>
+                          {recap.target_member_name
+                            ? ` called ${recap.target_member_name}`
+                            : " logged a recap"}
+                        </span>
+                        <span>
+                          {new Date(recap.created_at).toLocaleDateString([], {
+                            month: "short",
+                            day: "numeric",
+                          })}
+                        </span>
+                      </div>
+                      <p className="mt-1.5 text-sm leading-relaxed text-[#262523]">
+                        {recap.clean_text}
+                      </p>
+                      {(recap.applied_updates.closed_thread_ids?.length ||
+                        recap.applied_updates.created_thread_id) && (
+                        <p className="mt-1 text-[11px] text-[#1E6B43]">
+                          {recap.applied_updates.closed_thread_ids?.length
+                            ? `Closed ${recap.applied_updates.closed_thread_ids.length} thread(s)`
+                            : ""}
+                          {recap.applied_updates.closed_thread_ids?.length &&
+                          recap.applied_updates.created_thread_id
+                            ? " · "
+                            : ""}
+                          {recap.applied_updates.created_thread_id
+                            ? "Added follow-up thread"
+                            : ""}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </section>
             )}
-          </section>
+          </div>
         )}
 
         {activeTab === "scan" && (
@@ -436,7 +588,10 @@ export function CourtyardClient({ token, mode }: CourtyardClientProps) {
             token={token}
             languageCode={activeLang}
             documents={snapshot.documents}
-            onSharedThread={() => loadSnapshot()}
+            onSharedThread={async () => {
+              await loadSnapshot();
+              showToast("Document thread shared");
+            }}
           />
         )}
 
@@ -447,7 +602,7 @@ export function CourtyardClient({ token, mode }: CourtyardClientProps) {
                 Private Member Links
               </h2>
               <p className="mt-1 text-xs text-[#6B6862]">
-                Share each person&rsquo;s token link directly. Elders get the two-button large screen.
+                Share each person&rsquo;s token link via Copy or WhatsApp. Elders get the two-button large screen.
               </p>
 
               <div className="mt-4 divide-y divide-[#F0EDE6]">
@@ -477,7 +632,7 @@ export function CourtyardClient({ token, mode }: CourtyardClientProps) {
                         </p>
                       </div>
                       {m.access_token && (
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap gap-2">
                           <Link
                             href={path}
                             className="rounded-lg border border-[#E6E2DA] px-3 py-1.5 text-xs font-medium text-[#141413] hover:bg-[#FAF9F6]"
@@ -486,10 +641,23 @@ export function CourtyardClient({ token, mode }: CourtyardClientProps) {
                           </Link>
                           <button
                             type="button"
-                            onClick={() => void copyLink(m.id, path)}
-                            className="rounded-lg bg-[#141413] px-3 py-1.5 text-xs font-medium text-white"
+                            onClick={() => void copyLink(m.id, path, m.name)}
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#141413] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#2B2B29]"
                           >
-                            {copiedId === m.id ? "Copied" : "Copy"}
+                            {copiedId === m.id ? (
+                              <CheckIcon className="h-3.5 w-3.5 text-[#7AE5A3]" />
+                            ) : (
+                              <CopyIcon className="h-3.5 w-3.5" />
+                            )}
+                            <span>{copiedId === m.id ? "Copied" : "Copy"}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => shareWhatsApp(m.name, path)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#CBE2D1] bg-[#F3FAF5] px-3 py-1.5 text-xs font-medium text-[#1E6B43] hover:bg-[#E7F4EC]"
+                          >
+                            <ShareIcon className="h-3.5 w-3.5" />
+                            <span>WhatsApp</span>
                           </button>
                         </div>
                       )}
@@ -509,7 +677,7 @@ export function CourtyardClient({ token, mode }: CourtyardClientProps) {
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="Name (e.g. Dada)"
                 required
-                className="h-10 rounded-xl border border-[#E6E2DA] bg-[#FAF9F6] px-3 text-sm"
+                className="h-10 rounded-xl border border-[#E6E2DA] bg-[#FAF9F6] px-3 text-sm focus:border-[#C84B24] focus:outline-none"
               />
               <input
                 type="text"
@@ -517,12 +685,12 @@ export function CourtyardClient({ token, mode }: CourtyardClientProps) {
                 onChange={(e) => setNewRelation(e.target.value)}
                 placeholder="Relation (e.g. Grandfather)"
                 required
-                className="h-10 rounded-xl border border-[#E6E2DA] bg-[#FAF9F6] px-3 text-sm"
+                className="h-10 rounded-xl border border-[#E6E2DA] bg-[#FAF9F6] px-3 text-sm focus:border-[#C84B24] focus:outline-none"
               />
               <select
                 value={newLang}
                 onChange={(e) => setNewLang(e.target.value)}
-                className="h-10 rounded-xl border border-[#E6E2DA] bg-[#FAF9F6] px-3 text-sm"
+                className="h-10 rounded-xl border border-[#E6E2DA] bg-[#FAF9F6] px-3 text-sm focus:border-[#C84B24] focus:outline-none"
               >
                 {AANGAN_LANGUAGES.map((l) => (
                   <option key={l.code} value={l.code}>
@@ -533,7 +701,7 @@ export function CourtyardClient({ token, mode }: CourtyardClientProps) {
               <select
                 value={newRole}
                 onChange={(e) => setNewRole(e.target.value as MemberRole)}
-                className="h-10 rounded-xl border border-[#E6E2DA] bg-[#FAF9F6] px-3 text-sm"
+                className="h-10 rounded-xl border border-[#E6E2DA] bg-[#FAF9F6] px-3 text-sm focus:border-[#C84B24] focus:outline-none"
               >
                 <option value="member">Family Member</option>
                 <option value="elder">Elder 2-button view</option>
@@ -541,7 +709,7 @@ export function CourtyardClient({ token, mode }: CourtyardClientProps) {
               <select
                 value={newGender}
                 onChange={(e) => setNewGender(e.target.value as SpeakerGender)}
-                className="h-10 rounded-xl border border-[#E6E2DA] bg-[#FAF9F6] px-3 text-sm"
+                className="h-10 rounded-xl border border-[#E6E2DA] bg-[#FAF9F6] px-3 text-sm focus:border-[#C84B24] focus:outline-none"
               >
                 <option value="Female">Female voice</option>
                 <option value="Male">Male voice</option>
@@ -551,8 +719,13 @@ export function CourtyardClient({ token, mode }: CourtyardClientProps) {
                 value={newPhone}
                 onChange={(e) => setNewPhone(e.target.value)}
                 placeholder="Phone (optional)"
-                className="h-10 rounded-xl border border-[#E6E2DA] bg-[#FAF9F6] px-3 text-sm"
+                className="h-10 rounded-xl border border-[#E6E2DA] bg-[#FAF9F6] px-3 text-sm focus:border-[#C84B24] focus:outline-none"
               />
+              {addMemberError && (
+                <p className="text-xs text-red-700 sm:col-span-2">
+                  {addMemberError}
+                </p>
+              )}
               <button
                 type="submit"
                 disabled={addingMember}
@@ -562,15 +735,42 @@ export function CourtyardClient({ token, mode }: CourtyardClientProps) {
               </button>
             </form>
 
-            <div className="flex justify-end border-t border-[#E6E2DA] pt-4">
-              <button
-                type="button"
-                onClick={() => void handleDeleteCourtyard()}
-                disabled={deletingCourtyard}
-                className="text-xs font-medium text-red-700 hover:underline"
-              >
-                {deletingCourtyard ? "Deleting…" : ui.deleteCourtyard}
-              </button>
+            <div className="border-t border-[#E6E2DA] pt-4">
+              {confirmDeleteCourtyard ? (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3">
+                  <span className="text-xs font-medium text-red-900">
+                    Permanently delete this courtyard, all notes, and cached audio?
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteCourtyard()}
+                      disabled={deletingCourtyard}
+                      className="rounded-lg bg-red-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-800 disabled:opacity-50"
+                    >
+                      {deletingCourtyard ? "Deleting…" : "Confirm delete"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteCourtyard(false)}
+                      disabled={deletingCourtyard}
+                      className="px-2 py-1 text-xs font-medium text-[#6B6862] hover:text-[#141413]"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteCourtyard(true)}
+                    className="text-xs font-medium text-red-700 hover:underline"
+                  >
+                    {ui.deleteCourtyard}
+                  </button>
+                </div>
+              )}
             </div>
           </section>
         )}
@@ -581,7 +781,10 @@ export function CourtyardClient({ token, mode }: CourtyardClientProps) {
           card={recapTarget}
           token={token}
           onClose={() => setRecapTarget(null)}
-          onApplied={() => loadSnapshot()}
+          onApplied={async () => {
+            await loadSnapshot();
+            showToast("Recap applied to threads");
+          }}
         />
       )}
     </main>

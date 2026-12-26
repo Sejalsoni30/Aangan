@@ -7,6 +7,7 @@ import { AANGAN_LANGUAGES } from "@/lib/languages";
 
 const MAX_RECORD_SECONDS = 30;
 const AUTO_STOP_MS = 29500;
+const METER_BARS = 14;
 
 export function pickSupportedRecorderMime(): string | undefined {
   if (typeof window === "undefined" || typeof MediaRecorder === "undefined") {
@@ -47,6 +48,7 @@ export function VoiceRecorder({
   const languageCode = languageOverride ?? defaultLanguage;
   const [status, setStatus] = useState<"idle" | "recording" | "uploading" | "error">("idle");
   const [elapsed, setElapsed] = useState(0);
+  const [levels, setLevels] = useState<number[]>(() => Array(METER_BARS).fill(0.18));
   const [lastFile, setLastFile] = useState<File | null>(null);
   const [lastDuration, setLastDuration] = useState<number>(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -60,6 +62,8 @@ export function VoiceRecorder({
   const timerRef = useRef<number | null>(null);
   const stopTimeoutRef = useRef<number | null>(null);
   const startedAtRef = useRef<number>(0);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const rafRef = useRef<number | null>(null);
 
   const clearTimers = useCallback(() => {
     if (timerRef.current !== null) {
@@ -70,6 +74,10 @@ export function VoiceRecorder({
       window.clearTimeout(stopTimeoutRef.current);
       stopTimeoutRef.current = null;
     }
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
   }, []);
 
   const stopTracks = useCallback(() => {
@@ -79,6 +87,11 @@ export function VoiceRecorder({
       }
       streamRef.current = null;
     }
+    if (audioCtxRef.current) {
+      void audioCtxRef.current.close().catch(() => undefined);
+      audioCtxRef.current = null;
+    }
+    setLevels(Array(METER_BARS).fill(0.18));
   }, []);
 
   useEffect(() => {
@@ -138,6 +151,38 @@ export function VoiceRecorder({
     }
   }, [clearTimers, stopTracks]);
 
+  const startMeter = useCallback((stream: MediaStream) => {
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext })
+          .webkitAudioContext;
+      if (!AudioCtx) return;
+
+      const ctx = new AudioCtx();
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 64;
+      const source = ctx.createMediaStreamSource(stream);
+      source.connect(analyser);
+      audioCtxRef.current = ctx;
+
+      const data = new Uint8Array(analyser.frequencyBinCount);
+      const step = () => {
+        analyser.getByteFrequencyData(data);
+        const nextBars: number[] = [];
+        for (let i = 0; i < METER_BARS; i++) {
+          const val = data[i + 1] ?? data[i] ?? 0;
+          nextBars.push(Math.max(0.16, Math.min(1, val / 170)));
+        }
+        setLevels(nextBars);
+        rafRef.current = window.requestAnimationFrame(step);
+      };
+      rafRef.current = window.requestAnimationFrame(step);
+    } catch {
+      // Fallback safely to static indicator if browser disables AudioContext
+    }
+  }, []);
+
   const startRecording = useCallback(async () => {
     setErrorMessage(null);
     if (
@@ -193,6 +238,7 @@ export function VoiceRecorder({
       startedAtRef.current = Date.now();
       setElapsed(0);
       setStatus("recording");
+      startMeter(stream);
       rec.start(250);
 
       timerRef.current = window.setInterval(() => {
@@ -200,7 +246,6 @@ export function VoiceRecorder({
           Math.min(MAX_RECORD_SECONDS, (Date.now() - startedAtRef.current) / 1000)
         );
       }, 100);
-
       stopTimeoutRef.current = window.setTimeout(stopRecording, AUTO_STOP_MS);
     } catch {
       clearTimers();
@@ -210,17 +255,18 @@ export function VoiceRecorder({
       setStatus("error");
       setErrorMessage(ui.micDeniedHint);
     }
-  }, [clearTimers, sendPayload, stopRecording, stopTracks, ui.micDeniedHint]);
+  }, [clearTimers, sendPayload, startMeter, stopRecording, stopTracks, ui.micDeniedHint]);
 
-  const handleTextSubmit = (e: React.FormEvent) => {
+  const handleTextSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleaned = typedNote.trim();
-    if (!cleaned) return;
-    void sendPayload({ text: cleaned });
+    const clean = typedNote.trim();
+    if (!clean) return;
+    await sendPayload({ text: clean });
   };
 
   const isRecording = status === "recording";
   const isBusy = status === "uploading";
+  const pct = Math.min(100, (elapsed / MAX_RECORD_SECONDS) * 100);
 
   return (
     <div className="rounded-2xl border border-[#E6E2DA] bg-white p-5">
@@ -231,7 +277,7 @@ export function VoiceRecorder({
               isRecording ? "animate-pulse bg-[#B91C1C]" : "bg-[#C84B24]"
             }`}
           />
-          <span>
+          <span className="tabular-nums">
             {isRecording
               ? `${elapsed.toFixed(1)}s / ${MAX_RECORD_SECONDS}s`
               : isBusy
@@ -264,6 +310,29 @@ export function VoiceRecorder({
           </button>
         </div>
       </div>
+
+      {isRecording && (
+        <div className="mt-4 space-y-2">
+          <div
+            aria-hidden="true"
+            className="flex h-7 items-center justify-center gap-1"
+          >
+            {levels.map((level, idx) => (
+              <span
+                key={idx}
+                className="w-1 rounded-full bg-[#C84B24] transition-[height] duration-75"
+                style={{ height: `${Math.round(level * 24)}px` }}
+              />
+            ))}
+          </div>
+          <div className="h-1 w-full overflow-hidden rounded-full bg-[#F2EFE9]">
+            <div
+              className="h-full rounded-full bg-[#B91C1C] transition-[width] duration-100"
+              style={{ width: `${pct}%` }}
+            />
+          </div>
+        </div>
+      )}
 
       <button
         type="button"
