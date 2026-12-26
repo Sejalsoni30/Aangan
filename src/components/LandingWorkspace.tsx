@@ -19,6 +19,7 @@ import {
 } from "@/components/Icons";
 import { NetworkBadge } from "@/components/NetworkBadge";
 import { SaarasTestBench } from "@/components/SaarasTestBench";
+import { ScrollReveal } from "@/components/ScrollReveal";
 import { WaveformBars } from "@/components/WaveformBars";
 import { getUiStrings } from "@/lib/i18n/strings";
 import { AANGAN_LANGUAGES, getLanguageDisplayName } from "@/lib/languages";
@@ -460,10 +461,10 @@ export function LandingWorkspace() {
       : activeDbLabel;
 
   return (
-    <div className="space-y-16">
-      {/* Minimalist Top Bar */}
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E6E2DA] pb-5">
-        <div className="flex items-center gap-3">
+    <div className="space-y-14 sm:space-y-20">
+      {/* Sticky Translucent Studio Top Bar */}
+      <header className="sticky top-3 z-40 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E6E2DA]/90 bg-[#FAF9F6]/85 px-4 py-3 shadow-[0_8px_30px_rgb(20,20,19,0.04)] backdrop-blur-md">
+        <div className="flex items-center gap-2.5 sm:gap-3">
           <span className="h-2.5 w-2.5 rounded-full bg-[#C84B24]" />
           <span className="text-sm font-semibold tracking-tight text-[#141413]">
             Aangan
@@ -474,9 +475,9 @@ export function LandingWorkspace() {
           <NetworkBadge compact />
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3 sm:gap-4">
           {health && (
-            <span className="inline-flex items-center gap-1.5 text-[11px] text-[#6B6862]">
+            <span className="hidden items-center gap-1.5 text-[11px] text-[#6B6862] md:inline-flex">
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
                   needsSetup ? "bg-amber-500" : "bg-[#1E6B43]"
@@ -492,12 +493,18 @@ export function LandingWorkspace() {
           >
             {showMicCheck ? "Close voice test" : "Voice mic test"}
           </button>
+          <a
+            href="#create-courtyard"
+            className="hidden h-8 items-center rounded-full bg-[#141413] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#2B2B29] sm:inline-flex"
+          >
+            Create
+          </a>
         </div>
       </header>
 
       {/* Optional Minimalist Voice Mic Check Drawer */}
       {showMicCheck && (
-        <section className="rounded-2xl border border-[#E6E2DA] bg-white p-6">
+        <section className="rounded-3xl border border-[#E6E2DA] bg-white p-6 shadow-[0_14px_35px_-15px_rgba(20,20,19,0.08)]">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
             <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6B6862]">
               Live Voice-to-Text Test
@@ -510,16 +517,21 @@ export function LandingWorkspace() {
         </section>
       )}
 
-      {/* Calm Asymmetric Editorial Hero + Live Product Preview */}
-      <section className="grid items-start gap-10 lg:grid-cols-12 lg:gap-12">
-        <div className="lg:col-span-6">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6B6862]">
-            Family Voice Bridge
-          </p>
-          <h1 className="mt-3 text-4xl font-semibold leading-[1.1] tracking-tight text-[#141413] sm:text-5xl">
-            Hear your family. Know when to call.
+      {/* Editorial Motion-First Hero + Elevated Product Studio Frame */}
+      <section className="grid items-center gap-10 pt-2 lg:grid-cols-12 lg:gap-12">
+        <div className="aangan-hero-enter lg:col-span-6">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[#E6E2DA] bg-white px-3 py-1 shadow-2xs">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#1E6B43]" />
+            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6B6862]">
+              Family Voice Bridge · 11 Languages
+            </span>
+          </div>
+
+          <h1 className="mt-5 text-4xl font-semibold leading-[1.05] tracking-[-0.03em] text-[#141413] sm:text-[52px]">
+            Hear your family.{" "}
+            <span className="text-[#C84B24]">Know when to call.</span>
           </h1>
-          <p className="mt-5 text-base leading-relaxed text-[#6B6862]">
+          <p className="mt-5 max-w-xl text-base leading-relaxed text-[#6B6862]">
             Elders speak in their comfort tongue. Each listener hears the note in theirs—and Gemini AI turns quiet updates into one thoughtful phone call today.
           </p>
 
@@ -528,14 +540,14 @@ export function LandingWorkspace() {
               type="button"
               onClick={() => void handleLaunchDemo()}
               disabled={demoLoading}
-              className="inline-flex h-12 items-center gap-2 rounded-xl bg-[#C84B24] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#A93B18] disabled:opacity-60"
+              className="aangan-btn-sheen inline-flex h-12 items-center gap-2 rounded-xl bg-[#C84B24] px-6 text-sm font-semibold text-white shadow-[0_12px_28px_-10px_rgba(200,75,36,0.55)] transition-all hover:-translate-y-0.5 hover:bg-[#A93B18] disabled:opacity-60"
             >
               <span>{demoLoading ? "Preparing demo family…" : "Try the demo family"}</span>
               <ArrowRightIcon className="h-4 w-4" />
             </button>
             <a
               href="#create-courtyard"
-              className="inline-flex h-12 items-center rounded-xl border border-[#E6E2DA] bg-white px-5 text-sm font-medium text-[#141413] transition-colors hover:bg-[#F2EFE9]"
+              className="inline-flex h-12 items-center rounded-xl border border-[#E6E2DA] bg-white px-5 text-sm font-medium text-[#141413] shadow-2xs transition-all hover:-translate-y-0.5 hover:border-[#141413]/30 hover:bg-[#F2EFE9]"
             >
               Create courtyard
             </a>
@@ -544,6 +556,33 @@ export function LandingWorkspace() {
           <p className="mt-4 text-xs text-[#9C978E]">
             No logins or downloads · Private unguessable links · Synthetic judge demo
           </p>
+
+          <div className="mt-8 grid grid-cols-3 gap-4 border-t border-[#E6E2DA] pt-5">
+            <div>
+              <p className="font-mono text-lg font-semibold tracking-tight text-[#141413]">
+                11 scripts
+              </p>
+              <p className="text-[11px] text-[#6B6862]">
+                Auto code-mixed STT
+              </p>
+            </div>
+            <div>
+              <p className="font-mono text-lg font-semibold tracking-tight text-[#141413]">
+                2 buttons
+              </p>
+              <p className="text-[11px] text-[#6B6862]">
+                High-contrast elder UI
+              </p>
+            </div>
+            <div>
+              <p className="font-mono text-lg font-semibold tracking-tight text-[#141413]">
+                &gt;90% SOS
+              </p>
+              <p className="text-[11px] text-[#6B6862]">
+                Quiet until urgent
+              </p>
+            </div>
+          </div>
 
           {demoError && (
             <p
@@ -578,53 +617,61 @@ export function LandingWorkspace() {
           )}
         </div>
 
-        {/* Interactive Minimalist Product Preview */}
-        <div className="rounded-2xl border border-[#E6E2DA] bg-white p-5 sm:p-6 lg:col-span-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F0EDE6] pb-3.5">
-            <div>
-              <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#9C978E]">
-                Sample Call Today
-              </span>
-              <div className="mt-0.5 flex items-center gap-2">
-                <span className="text-sm font-semibold text-[#141413]">
-                  Call Nani today
-                </span>
-                <span
-                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold transition-colors ${
-                    recapDemoState === "resolved"
-                      ? "border-[#CBE2D1] bg-[#E7F4EC] text-[#1E6B43]"
-                      : "border-[#CBE2D1] bg-[#F3FAF5] text-[#1E6B43]"
-                  }`}
-                >
-                  {recapDemoState === "resolved" ? (
-                    <>
-                      <CheckIcon className="h-3 w-3" />
-                      <span>Resolved · 0%</span>
-                    </>
-                  ) : (
-                    <span>84% priority</span>
-                  )}
-                </span>
+        {/* Interactive Studio Product Preview Frame */}
+        <div className="aangan-hero-enter aangan-hero-delay-1 relative lg:col-span-6">
+          <div
+            aria-hidden="true"
+            className="aangan-float-slow pointer-events-none absolute -inset-4 -z-10 rounded-[2rem] bg-[radial-gradient(circle_at_25%_20%,rgba(200,75,36,0.12),transparent_55%),radial-gradient(circle_at_85%_85%,rgba(30,107,67,0.12),transparent_55%)] blur-xl"
+          />
+          <div className="rounded-3xl border border-[#E6E2DA] bg-white/95 p-5 shadow-[0_24px_60px_-15px_rgba(20,20,19,0.09)] backdrop-blur-xs sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F0EDE6] pb-3.5">
+              <div>
+                <div className="flex items-center gap-1.5">
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#C84B24]" />
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#9C978E]">
+                    Sample Call Today
+                  </span>
+                </div>
+                <div className="mt-0.5 flex items-center gap-2">
+                  <span className="text-sm font-semibold text-[#141413]">
+                    Call Nani today
+                  </span>
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold transition-colors ${
+                      recapDemoState === "resolved"
+                        ? "border-[#CBE2D1] bg-[#E7F4EC] text-[#1E6B43]"
+                        : "border-[#CBE2D1] bg-[#F3FAF5] text-[#1E6B43]"
+                    }`}
+                  >
+                    {recapDemoState === "resolved" ? (
+                      <>
+                        <CheckIcon className="h-3 w-3" />
+                        <span>Resolved · 0%</span>
+                      </>
+                    ) : (
+                      <span>84% priority</span>
+                    )}
+                  </span>
+                </div>
               </div>
-            </div>
 
-            <select
-              aria-label="Preview listener language"
-              value={previewLang}
-              onChange={(e) => {
-                stopPreviewPlayback();
-                setPreviewError(null);
-                setPreviewLang(e.target.value);
-              }}
-              className="h-8 rounded-lg border border-[#E6E2DA] bg-[#FAF9F6] px-2 text-xs font-medium text-[#141413] focus:border-[#C84B24] focus:outline-none"
-            >
-              {AANGAN_LANGUAGES.map((lang) => (
-                <option key={lang.code} value={lang.code}>
-                  {lang.label} — {lang.nativeLabel}
-                </option>
-              ))}
-            </select>
-          </div>
+              <select
+                aria-label="Preview listener language"
+                value={previewLang}
+                onChange={(e) => {
+                  stopPreviewPlayback();
+                  setPreviewError(null);
+                  setPreviewLang(e.target.value);
+                }}
+                className="h-8 rounded-lg border border-[#E6E2DA] bg-[#FAF9F6] px-2 text-xs font-medium text-[#141413] focus:border-[#C84B24] focus:outline-none"
+              >
+                {AANGAN_LANGUAGES.map((lang) => (
+                  <option key={lang.code} value={lang.code}>
+                    {lang.label} — {lang.nativeLabel}
+                  </option>
+                ))}
+              </select>
+            </div>
 
           <div className="mt-4 space-y-3 rounded-xl border border-[#F0EDE6] bg-[#FAF9F6] p-3.5">
             <div>
@@ -800,8 +847,79 @@ export function LandingWorkspace() {
               </div>
             )}
           </div>
+          </div>
         </div>
       </section>
+
+      {/* Kinetic 11-Language Interactive Script Switcher & Marquee */}
+      <ScrollReveal>
+        <section className="overflow-hidden rounded-3xl border border-[#E6E2DA] bg-white shadow-[0_12px_36px_-18px_rgba(20,20,19,0.06)]">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6">
+            <div>
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#9C978E]">
+                Interactive Script Switcher
+              </span>
+              <p className="mt-0.5 text-xs font-medium text-[#141413]">
+                Switch Nani&rsquo;s live preview across 11 Indian scripts
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {AANGAN_LANGUAGES.map((lang) => {
+                const active = previewLang === lang.code;
+                return (
+                  <button
+                    key={lang.code}
+                    type="button"
+                    onClick={() => {
+                      stopPreviewPlayback();
+                      setPreviewError(null);
+                      setPreviewLang(lang.code);
+                    }}
+                    className={`rounded-full px-3 py-1 text-xs transition-all ${
+                      active
+                        ? "bg-[#141413] font-medium text-white shadow-2xs"
+                        : "bg-[#FAF9F6] text-[#6B6862] hover:bg-[#F2EFE9] hover:text-[#141413]"
+                    }`}
+                  >
+                    {lang.nativeLabel}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="overflow-hidden border-t border-[#F0EDE6] bg-[#FAF9F6] py-2.5 text-[11px] text-[#9C978E]">
+            <div className="aangan-marquee-track gap-6 whitespace-nowrap">
+              {[0, 1].map((dup) => (
+                <div key={dup} className="flex items-center gap-6 px-3">
+                  <span>हिन्दी · Hindi</span>
+                  <span className="text-[#C84B24]">•</span>
+                  <span>বাংলা · Bengali</span>
+                  <span className="text-[#C84B24]">•</span>
+                  <span>தமிழ் · Tamil</span>
+                  <span className="text-[#C84B24]">•</span>
+                  <span>తెలుగు · Telugu</span>
+                  <span className="text-[#C84B24]">•</span>
+                  <span>मराठी · Marathi</span>
+                  <span className="text-[#C84B24]">•</span>
+                  <span>ગુજરાતી · Gujarati</span>
+                  <span className="text-[#C84B24]">•</span>
+                  <span>ಕನ್ನಡ · Kannada</span>
+                  <span className="text-[#C84B24]">•</span>
+                  <span>മലയാളം · Malayalam</span>
+                  <span className="text-[#C84B24]">•</span>
+                  <span>ਪੰਜਾਬੀ · Punjabi</span>
+                  <span className="text-[#C84B24]">•</span>
+                  <span>ଓଡ଼ିଆ · Odia</span>
+                  <span className="text-[#C84B24]">•</span>
+                  <span>Code-mixed Hinglish Ready</span>
+                  <span className="text-[#1E6B43]">•</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      </ScrollReveal>
 
       {/* Interactive Before -> After Prescription & Bill Scanner Showcase */}
       {(() => {
@@ -820,16 +938,17 @@ export function LandingWorkspace() {
         };
 
         return (
-          <section className="rounded-2xl border border-[#E6E2DA] bg-white p-5 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F0EDE6] pb-4">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#9C978E]">
-                  Before → After · Elder Paper Scan
-                </p>
-                <h2 className="mt-1 text-base font-semibold text-[#141413]">
-                  Tap a messy prescription or bill to hear what it actually says
-                </h2>
-              </div>
+          <ScrollReveal>
+            <section className="rounded-3xl border border-[#E6E2DA] bg-white p-6 shadow-[0_18px_50px_-18px_rgba(20,20,19,0.06)] sm:p-8">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F0EDE6] pb-4">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#9C978E]">
+                    Before → After · Elder Paper Scan
+                  </p>
+                  <h2 className="mt-1 text-lg font-semibold tracking-tight text-[#141413]">
+                    Tap a messy prescription or bill to hear what it actually says
+                  </h2>
+                </div>
 
               <div className="flex gap-1.5 rounded-xl bg-[#FAF9F6] p-1 border border-[#E6E2DA]">
                 {(["prescription", "bill"] as PreviewDocKind[]).map((k) => {
@@ -1004,213 +1123,311 @@ export function LandingWorkspace() {
                 </div>
               </div>
             </div>
-          </section>
+            </section>
+          </ScrollReveal>
         );
       })()}
 
-      {/* Calm 3-Step Workflow Strip */}
-      <section className="grid gap-6 border-t border-[#E6E2DA] pt-10 sm:grid-cols-3">
-        <div>
-          <p className="font-mono text-xs text-[#C84B24]">01 · Speak</p>
-          <h2 className="mt-1.5 text-sm font-semibold text-[#141413]">
-            Effortless voice for elders
-          </h2>
-          <p className="mt-1 text-xs leading-relaxed text-[#6B6862]">
-            Two large high-contrast buttons—or photograph a bill or prescription—with spoken instructions and zero menus.
-          </p>
-        </div>
-        <div>
-          <p className="font-mono text-xs text-[#C84B24]">02 · Translate</p>
-          <h2 className="mt-1.5 text-sm font-semibold text-[#141413]">
-            Every listener&rsquo;s own tongue
-          </h2>
-          <p className="mt-1 text-xs leading-relaxed text-[#6B6862]">
-            Multimodal speech-to-text handles code-mixed speech, adapts tone across 11 Indian languages, and caches spoken audio.
-          </p>
-        </div>
-        <div>
-          <p className="font-mono text-xs text-[#C84B24]">03 · Call</p>
-          <h2 className="mt-1.5 text-sm font-semibold text-[#141413]">
-            One clear priority call
-          </h2>
-          <p className="mt-1 text-xs leading-relaxed text-[#6B6862]">
-            Extracts grounded threads, ranks urgency, reads scanned bills aloud, and turns post-call recaps into updates.
-          </p>
-        </div>
-      </section>
-
-      {/* 11-Script Presence Strip */}
-      <section className="rounded-2xl border border-[#E6E2DA] bg-white px-5 py-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6B6862]">
-            Preview across scripts
-          </span>
-          <div className="flex flex-wrap gap-1.5">
-            {AANGAN_LANGUAGES.map((lang) => {
-              const active = previewLang === lang.code;
-              return (
-                <button
-                  key={lang.code}
-                  type="button"
-                  onClick={() => {
-                    stopPreviewPlayback();
-                    setPreviewError(null);
-                    setPreviewLang(lang.code);
-                  }}
-                  className={`rounded-full px-2.5 py-1 text-xs transition-colors ${
-                    active
-                      ? "bg-[#141413] font-medium text-white"
-                      : "bg-[#FAF9F6] text-[#6B6862] hover:bg-[#F2EFE9] hover:text-[#141413]"
-                  }`}
-                >
-                  {lang.nativeLabel}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* Transparent Privacy & Interactive Urgent Escalation (>90%) Simulator */}
-      <section className="grid gap-6 border-t border-[#E6E2DA] pt-10 lg:grid-cols-12">
-        <div className="space-y-4 lg:col-span-5">
-          <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1E6B43]">
-            <ShieldIcon className="h-4 w-4" />
-            <span>Trust &amp; Family Safety</span>
-          </div>
-          <h2 className="text-xl font-semibold tracking-tight text-[#141413]">
-            Built for real parents—private by design, loud when urgent
-          </h2>
-          <p className="text-xs leading-relaxed text-[#6B6862]">
-            Families only adopt tools they trust. Every note stays inside private unguessable links with zero noisy group-chat spam unless priority crosses 90%.
-          </p>
-
-          <ul className="space-y-3 pt-1 text-xs text-[#262523]">
-            <li className="flex items-start gap-2.5">
-              <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[#1E6B43]" />
-              <span>
-                <strong className="font-semibold text-[#141413]">Private token links only:</strong>{" "}
-                Tokens are SHA-256 hashed server-side; Firestore and Storage deny all direct browser reads or writes.
-              </span>
-            </li>
-            <li className="flex items-start gap-2.5">
-              <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[#1E6B43]" />
-              <span>
-                <strong className="font-semibold text-[#141413]">Medical &amp; scam caution:</strong>{" "}
-                Paper scans quote only what is printed and always remind elders to confirm with a doctor or family.
-              </span>
-            </li>
-            <li className="flex items-start gap-2.5">
-              <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[#1E6B43]" />
-              <span>
-                <strong className="font-semibold text-[#141413]">One-click erase:</strong>{" "}
-                Delete any individual voice note or permanently wipe the entire courtyard and cached audio anytime.
-              </span>
-            </li>
-          </ul>
-        </div>
-
-        {/* Simulated Priority Threshold Escalator */}
-        <div className="rounded-2xl border border-[#E6E2DA] bg-white p-5 sm:p-6 lg:col-span-7">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F0EDE6] pb-4">
+      {/* Asymmetric MotionSites-Style 4-Card Bento Workflow Architecture */}
+      <ScrollReveal>
+        <section className="space-y-6">
+          <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#9C978E]">
-                Interactive Escalation Preview
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#C84B24]">
+                Product Architecture
               </p>
-              <p className="mt-0.5 text-sm font-semibold text-[#141413]">
-                See what happens when a note crosses 90% priority
-              </p>
+              <h2 className="mt-1.5 text-2xl font-semibold tracking-tight text-[#141413] sm:text-3xl">
+                Designed for calm elders and busy children
+              </h2>
             </div>
-
-            <div className="flex gap-1 rounded-xl border border-[#E6E2DA] bg-[#FAF9F6] p-1">
-              <button
-                type="button"
-                onClick={() => setSimEscalation("routine")}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  simEscalation === "routine"
-                    ? "bg-[#141413] text-white"
-                    : "text-[#6B6862] hover:text-[#141413]"
-                }`}
-              >
-                Routine (32%)
-              </button>
-              <button
-                type="button"
-                onClick={() => setSimEscalation("urgent")}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  simEscalation === "urgent"
-                    ? "bg-[#B91C1C] text-white"
-                    : "text-[#6B6862] hover:text-[#141413]"
-                }`}
-              >
-                Urgent SOS (94%)
-              </button>
-            </div>
+            <p className="max-w-sm text-xs leading-relaxed text-[#6B6862]">
+              Every screen is stripped down to human warmth: two big elder buttons at one end, ranked family context at the other.
+            </p>
           </div>
 
-          {simEscalation === "routine" ? (
-            <div className="mt-4 space-y-4">
-              <div className="rounded-xl border border-[#F0EDE6] bg-[#FAF9F6] p-4">
-                <div className="flex items-center justify-between text-[11px] text-[#6B6862]">
-                  <span>Nani · Voice Note (Hindi → {getLanguageDisplayName(previewLang)})</span>
-                  <span className="rounded-full border border-[#E6E2DA] bg-white px-2 py-0.5 font-medium text-[#6B6862]">
-                    32% priority
+          <div className="grid gap-5 lg:grid-cols-12">
+            {/* Dark Studio Elder Spotlight Card */}
+            <div className="aangan-card-hover relative overflow-hidden rounded-3xl border border-[#272624] bg-[#141413] p-6 text-[#FAF9F6] lg:col-span-5">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-[#C84B24]/25 blur-3xl"
+              />
+              <p className="font-mono text-[11px] text-[#F08A65]">01 · Speak</p>
+              <h3 className="mt-2 text-lg font-semibold tracking-tight text-white">
+                Effortless voice for elders
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#B6B1A8]">
+                Two giant high-contrast buttons—plus bill &amp; prescription photos—with spoken guidance and zero menus.
+              </p>
+
+              <div className="mt-5 grid grid-cols-2 gap-2.5 rounded-2xl border border-white/10 bg-white/[0.04] p-3">
+                <div className="flex flex-col items-center justify-center gap-1 rounded-xl bg-[#C84B24] px-3 py-3 text-center">
+                  <MicIcon className="h-4 w-4 text-white" />
+                  <span className="text-[11px] font-bold text-white">
+                    बोलने के लिए दबाएँ
                   </span>
                 </div>
-                <p className="mt-2 text-sm text-[#141413]">
-                  &ldquo;Had lunch early today and watered the balcony jasmine plants.&rdquo;
-                </p>
-              </div>
-
-              <div className="flex items-center justify-between rounded-xl border border-[#CBE2D1] bg-[#F3FAF5] px-4 py-3 text-xs text-[#14281D]">
-                <span>Saved calmly to Courtyard · Warm check-in for weekend call</span>
-                <span className="font-semibold text-[#1E6B43]">No urgent push</span>
+                <div className="flex flex-col items-center justify-center gap-1 rounded-xl bg-[#1E6B43] px-3 py-3 text-center">
+                  <VolumeIcon className="h-4 w-4 text-white" />
+                  <span className="text-[11px] font-bold text-white">
+                    सुनें
+                  </span>
+                </div>
               </div>
             </div>
-          ) : (
-            <div className="mt-4 space-y-4">
-              <div className="rounded-xl border border-red-200 bg-red-50/60 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                  <span className="font-semibold text-[#141413]">
-                    Nani · Health Note Detected
-                  </span>
-                  <span className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-white px-2.5 py-0.5 font-semibold text-[#B91C1C]">
-                    <BellAlertIcon className="h-3 w-3" />
-                    Urgent Alert · 94%
-                  </span>
+
+            {/* Translation & Low-Bandwidth Bento Card */}
+            <div className="aangan-card-hover rounded-3xl border border-[#E6E2DA] bg-white p-6 lg:col-span-7">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-mono text-[11px] text-[#C84B24]">02 · Translate</p>
+                <span className="rounded-full border border-[#CBE2D1] bg-[#F3FAF5] px-2.5 py-0.5 text-[10px] font-semibold text-[#1E6B43]">
+                  ~18 KB compressed voice
+                </span>
+              </div>
+              <h3 className="mt-2 text-lg font-semibold tracking-tight text-[#141413]">
+                Every listener&rsquo;s own tongue
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#6B6862]">
+                Multimodal speech-to-text handles code-mixed Hinglish and regional nuance across 11 Indian languages, caching spoken audio per listener.
+              </p>
+
+              <div className="mt-5 grid gap-3 sm:grid-cols-3">
+                <div className="rounded-xl border border-[#F0EDE6] bg-[#FAF9F6] p-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-[#9C978E]">
+                    Input
+                  </p>
+                  <p className="mt-1 text-xs font-medium text-[#141413]">
+                    Code-mixed Hindi + local words
+                  </p>
                 </div>
-                <p className="mt-2 text-sm font-medium text-[#141413]">
-                  &ldquo;Feeling dizzy since morning and my BP tablets finished yesterday.&rdquo;
+                <div className="rounded-xl border border-[#F0EDE6] bg-[#FAF9F6] p-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-[#9C978E]">
+                    Meaning
+                  </p>
+                  <p className="mt-1 text-xs font-medium text-[#141413]">
+                    Grounded dates &amp; context
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[#CBE2D1] bg-[#F3FAF5] p-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-[#1E6B43]">
+                    Output
+                  </p>
+                  <p className="mt-1 text-xs font-medium text-[#141413]">
+                    Natural audio in listener language
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Priority Signal Ranking Bento Card */}
+            <div className="aangan-card-hover rounded-3xl border border-[#E6E2DA] bg-white p-6 lg:col-span-7">
+              <p className="font-mono text-[11px] text-[#C84B24]">03 · Call Queue</p>
+              <h3 className="mt-2 text-lg font-semibold tracking-tight text-[#141413]">
+                One clear priority call—grounded in exact quotes
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#6B6862]">
+                Extracts health, events, worries, and requests cleanly so you always know who needs a real phone call first today.
+              </p>
+
+              <div className="mt-4 space-y-2.5">
+                {[
+                  { label: "Nani · BP tablets & dizziness", pct: 84, bar: "bg-[#C84B24]" },
+                  { label: "Dada · Electricity bill due Friday", pct: 52, bar: "bg-[#1E6B43]" },
+                  { label: "Bua · Sweet mango harvest news", pct: 18, bar: "bg-[#9C978E]" },
+                ].map((row) => (
+                  <div key={row.label} className="space-y-1">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-medium text-[#141413]">{row.label}</span>
+                      <span className="font-mono text-[#6B6862]">{row.pct}%</span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#F0EDE6]">
+                      <div
+                        className={`h-full rounded-full ${row.bar}`}
+                        style={{ width: `${row.pct}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Post-Call Loop Card */}
+            <div className="aangan-card-hover flex flex-col justify-between rounded-3xl border border-[#F0D6C9] bg-[#FDF8F5] p-6 lg:col-span-5">
+              <div>
+                <p className="font-mono text-[11px] text-[#C84B24]">04 · Close Loop</p>
+                <h3 className="mt-2 text-lg font-semibold tracking-tight text-[#141413]">
+                  10s post-call recap updates everyone
+                </h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-[#6B6862]">
+                  After hanging up, speak a quick recap. Resolved topics automatically drop from priority so siblings stay aligned.
                 </p>
               </div>
+              <div className="mt-5 flex flex-wrap items-center gap-2 text-[11px] font-medium text-[#141413]">
+                <span className="rounded-full border border-[#F0D6C9] bg-white px-2.5 py-1">
+                  Speak recap
+                </span>
+                <span className="text-[#C84B24]">→</span>
+                <span className="rounded-full border border-[#CBE2D1] bg-[#F3FAF5] px-2.5 py-1 text-[#1E6B43]">
+                  84% → Resolved
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </ScrollReveal>
 
-              {/* WhatsApp Fallback Alert Mockup */}
-              <div className="rounded-xl border border-[#CBE2D1] bg-[#F3FAF5] p-4">
-                <div className="flex items-center justify-between text-[11px] font-semibold text-[#1E6B43]">
-                  <span>WhatsApp Coordinator Fallback Alert Preview</span>
-                  <span>&gt;90% Escalation Rule</span>
+      {/* Dark Editorial Showcase Band — Trust, Privacy & >90% SOS Escalation */}
+      <ScrollReveal>
+        <section className="relative overflow-hidden rounded-3xl border border-[#272624] bg-[#141413] p-6 text-[#FAF9F6] shadow-[0_24px_70px_-20px_rgba(20,20,19,0.35)] sm:p-9">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -left-20 -top-20 h-64 w-64 rounded-full bg-[#1E6B43]/20 blur-3xl"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-24 -right-20 h-64 w-64 rounded-full bg-[#C84B24]/20 blur-3xl"
+          />
+
+          <div className="relative grid gap-8 lg:grid-cols-12">
+            <div className="space-y-4 lg:col-span-5">
+              <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7FD1A0]">
+                <ShieldIcon className="h-3.5 w-3.5" />
+                <span>Trust &amp; Family Safety</span>
+              </div>
+              <h2 className="text-2xl font-semibold tracking-tight text-white">
+                Built for real parents—private by design, loud when urgent
+              </h2>
+              <p className="text-xs leading-relaxed text-[#B6B1A8]">
+                Families only adopt tools they trust. Every note stays inside private unguessable links with zero noisy group-chat spam unless priority crosses 90%.
+              </p>
+
+              <ul className="space-y-2.5 pt-2 text-xs text-[#DFDCD5]">
+                <li className="rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5">
+                  <strong className="font-semibold text-white">Private token links only:</strong>{" "}
+                  Tokens are SHA-256 hashed server-side; Firestore and Storage deny all direct browser reads or writes.
+                </li>
+                <li className="rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5">
+                  <strong className="font-semibold text-white">Medical &amp; scam caution:</strong>{" "}
+                  Paper scans quote only what is printed and always remind elders to confirm with a doctor or family.
+                </li>
+                <li className="rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5">
+                  <strong className="font-semibold text-white">One-click erase:</strong>{" "}
+                  Delete any individual voice note or permanently wipe the entire courtyard and cached audio anytime.
+                </li>
+              </ul>
+            </div>
+
+            {/* Frosted Obsidian Priority Escalation Console */}
+            <div className="rounded-2xl border border-white/12 bg-white/[0.04] p-5 backdrop-blur-xs sm:p-6 lg:col-span-7">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+                <div>
+                  <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#9C978E]">
+                    Interactive Escalation Preview
+                  </p>
+                  <p className="mt-0.5 text-sm font-semibold text-white">
+                    See what happens when a note crosses 90% priority
+                  </p>
                 </div>
-                <div className="mt-2 rounded-lg border border-[#D8EBDD] bg-white p-3 text-xs leading-relaxed text-[#141413]">
-                  <p className="font-semibold text-[#B91C1C]">
-                    Aangan Urgent Alert (94%) — Call Nani now
-                  </p>
-                  <p className="mt-1 text-[#262523]">
-                    Nani reported dizziness since morning and ran out of BP tablets yesterday. Open Courtyard or tap to dial +91 ••••••0001.
-                  </p>
-                  <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-[#6B6862]">
-                    <span className="rounded bg-[#FAF9F6] px-2 py-0.5 font-medium text-[#141413]">
-                      Pinned #1 on Call Today
-                    </span>
-                    <span className="rounded bg-[#FAF9F6] px-2 py-0.5 font-medium text-[#1E6B43]">
-                      1-tap WhatsApp sibling share ready
-                    </span>
+
+                <div className="flex gap-1 rounded-xl border border-white/10 bg-black/30 p-1">
+                  <button
+                    type="button"
+                    onClick={() => setSimEscalation("routine")}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                      simEscalation === "routine"
+                        ? "bg-white text-[#141413]"
+                        : "text-[#B6B1A8] hover:text-white"
+                    }`}
+                  >
+                    Routine (32%)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSimEscalation("urgent")}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                      simEscalation === "urgent"
+                        ? "bg-[#C84B24] text-white"
+                        : "text-[#B6B1A8] hover:text-white"
+                    }`}
+                  >
+                    Urgent SOS (94%)
+                  </button>
+                </div>
+              </div>
+
+              {simEscalation === "routine" ? (
+                <div className="mt-4 space-y-4">
+                  <div className="rounded-xl border border-white/10 bg-black/25 p-4">
+                    <div className="flex items-center justify-between text-[11px] text-[#B6B1A8]">
+                      <span>
+                        Nani · Voice Note (Hindi → {getLanguageDisplayName(previewLang)})
+                      </span>
+                      <span className="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 font-mono text-[11px] text-[#DFDCD5]">
+                        32% priority
+                      </span>
+                    </div>
+                    <p className="mt-2 text-sm text-white">
+                      &ldquo;Had lunch early today and watered the balcony jasmine plants.&rdquo;
+                    </p>
+                    <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                      <div className="h-full w-[32%] rounded-full bg-[#7FD1A0] transition-all duration-500" />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between rounded-xl border border-[#7FD1A0]/25 bg-[#1E6B43]/20 px-4 py-3 text-xs text-[#DFDCD5]">
+                    <span>Saved calmly to Courtyard · Warm check-in for weekend call</span>
+                    <span className="font-semibold text-[#7FD1A0]">No urgent push</span>
                   </div>
                 </div>
-              </div>
+              ) : (
+                <div className="mt-4 space-y-4">
+                  <div className="rounded-xl border border-red-400/35 bg-red-950/35 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <span className="font-semibold text-white">
+                        Nani · Health Note Detected
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-full border border-red-400/40 bg-red-500/20 px-2.5 py-0.5 font-semibold text-red-200">
+                        <BellAlertIcon className="h-3 w-3" />
+                        Urgent Alert · 94%
+                      </span>
+                    </div>
+                    <p className="mt-2 text-sm font-medium text-white">
+                      &ldquo;Feeling dizzy since morning and my BP tablets finished yesterday.&rdquo;
+                    </p>
+                    <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                      <div className="h-full w-[94%] rounded-full bg-[#F87171] transition-all duration-500" />
+                    </div>
+                  </div>
+
+                  {/* WhatsApp Fallback Alert Mockup */}
+                  <div className="rounded-xl border border-[#7FD1A0]/30 bg-[#1E6B43]/20 p-4">
+                    <div className="flex items-center justify-between text-[11px] font-semibold text-[#7FD1A0]">
+                      <span>WhatsApp Coordinator Fallback Alert Preview</span>
+                      <span>&gt;90% Escalation Rule</span>
+                    </div>
+                    <div className="mt-2 rounded-lg border border-white/10 bg-[#FAF9F6] p-3 text-xs leading-relaxed text-[#141413]">
+                      <p className="font-semibold text-[#B91C1C]">
+                        Aangan Urgent Alert (94%) — Call Nani now
+                      </p>
+                      <p className="mt-1 text-[#262523]">
+                        Nani reported dizziness since morning and ran out of BP tablets yesterday. Open Courtyard or tap to dial +91 ••••••0001.
+                      </p>
+                      <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-[#6B6862]">
+                        <span className="rounded bg-white px-2 py-0.5 font-medium text-[#141413]">
+                          Pinned #1 on Call Today
+                        </span>
+                        <span className="rounded bg-white px-2 py-0.5 font-medium text-[#1E6B43]">
+                          1-tap WhatsApp sibling share ready
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
-          )}
-        </div>
-      </section>
+          </div>
+        </section>
+      </ScrollReveal>
 
       {/* Created Courtyard Links */}
       {createdResult && (
@@ -1339,44 +1556,48 @@ export function LandingWorkspace() {
         </section>
       )}
 
-      {/* Minimalist Create Courtyard Form */}
-      <section
-        id="create-courtyard"
-        className="border-t border-[#E6E2DA] pt-10"
-      >
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <div>
-            <h2 className="text-xl font-semibold tracking-tight text-[#141413]">
-              Create your family courtyard
-            </h2>
-            <p className="mt-1 text-xs text-[#6B6862]">
-              Add the family members you keep up with—each person receives one private link in their own language.
-            </p>
-          </div>
-          <span className="text-xs text-[#6B6862]">
-            No login · Instant links
-          </span>
-        </div>
-
-        <form onSubmit={(e) => void handleCreateCourtyard(e)} className="mt-6 space-y-6">
-          <div>
-            <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6B6862]">
-              Courtyard name
-              <input
-                type="text"
-                value={courtyardName}
-                onChange={(e) => setCourtyardName(e.target.value)}
-                placeholder="e.g. Joshi Family"
-                required
-                className="mt-2 h-11 w-full rounded-xl border border-[#E6E2DA] bg-white px-3.5 text-sm font-normal normal-case tracking-normal text-[#141413] placeholder:text-[#9C978E] focus:border-[#C84B24] focus:outline-none"
-              />
-            </label>
-          </div>
-
-          <div className="space-y-3">
-            <span className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6B6862]">
-              Members
+      {/* Elevated Studio Create Courtyard Form */}
+      <ScrollReveal>
+        <section
+          id="create-courtyard"
+          className="rounded-3xl border border-[#E6E2DA] bg-white p-6 shadow-[0_14px_45px_-18px_rgba(20,20,19,0.06)] sm:p-8"
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#F0EDE6] pb-4">
+            <div>
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#C84B24]">
+                Start Your Courtyard
+              </p>
+              <h2 className="mt-1 text-2xl font-semibold tracking-tight text-[#141413]">
+                Create your family courtyard
+              </h2>
+              <p className="mt-1 text-xs text-[#6B6862]">
+                Add the family members you keep up with—each person receives one private link in their own language.
+              </p>
+            </div>
+            <span className="rounded-full border border-[#E6E2DA] bg-[#FAF9F6] px-3 py-1 text-xs font-medium text-[#6B6862]">
+              No login · Instant links
             </span>
+          </div>
+
+          <form onSubmit={(e) => void handleCreateCourtyard(e)} className="mt-6 space-y-6">
+            <div>
+              <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6B6862]">
+                Step 01 · Courtyard name
+                <input
+                  type="text"
+                  value={courtyardName}
+                  onChange={(e) => setCourtyardName(e.target.value)}
+                  placeholder="e.g. Joshi Family"
+                  required
+                  className="mt-2 h-11 w-full rounded-xl border border-[#E6E2DA] bg-[#FAF9F6] px-3.5 text-sm font-normal normal-case tracking-normal text-[#141413] placeholder:text-[#9C978E] focus:border-[#C84B24] focus:bg-white focus:outline-none"
+                />
+              </label>
+            </div>
+
+            <div className="space-y-3">
+              <span className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6B6862]">
+                Step 02 · Members &amp; Comfort Languages
+              </span>
 
             {members.map((m, idx) => (
               <div
@@ -1467,29 +1688,33 @@ export function LandingWorkspace() {
             </p>
           )}
 
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={addDraftMember}
-              className="h-11 rounded-xl border border-[#E6E2DA] bg-white px-4 text-xs font-semibold text-[#141413] hover:bg-[#F2EFE9]"
-            >
-              + Add member
-            </button>
-            <button
-              type="submit"
-              disabled={creating}
-              className="h-11 rounded-xl bg-[#141413] px-6 text-xs font-semibold text-white transition-colors hover:bg-[#2B2B29] disabled:opacity-60"
-            >
-              {creating ? "Creating…" : "Create private links"}
-            </button>
-          </div>
-        </form>
-      </section>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={addDraftMember}
+                className="h-11 rounded-xl border border-[#E6E2DA] bg-white px-4 text-xs font-semibold text-[#141413] hover:bg-[#F2EFE9]"
+              >
+                + Add member
+              </button>
+              <button
+                type="submit"
+                disabled={creating}
+                className="aangan-btn-sheen h-11 rounded-xl bg-[#141413] px-6 text-xs font-semibold text-white transition-all hover:-translate-y-0.5 hover:bg-[#2B2B29] disabled:opacity-60"
+              >
+                {creating ? "Creating…" : "Create private links"}
+              </button>
+            </div>
+          </form>
+        </section>
+      </ScrollReveal>
 
-      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E6E2DA] pt-6 text-xs text-[#9C978E]">
-        <span>
-          11 Indian languages · Gemini AI · Firebase &amp; Supabase
-        </span>
+      <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-[#E6E2DA] pt-6 text-xs text-[#9C978E]">
+        <div className="flex items-center gap-2.5">
+          <span className="h-2 w-2 rounded-full bg-[#C84B24]" />
+          <span className="font-semibold text-[#141413]">Aangan</span>
+          <span>·</span>
+          <span>11 Indian languages · Gemini AI · Firebase &amp; Supabase</span>
+        </div>
         <span>Server-side keys only · One-click courtyard deletion</span>
       </footer>
 
