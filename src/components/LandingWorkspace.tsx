@@ -461,7 +461,7 @@ export function LandingWorkspace() {
       : activeDbLabel;
 
   return (
-    <div className="space-y-14 sm:space-y-20">
+    <div className="flex flex-col">
       {/* Sticky Translucent Studio Top Bar */}
       <header className="sticky top-3 z-40 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E5E0D6]/90 bg-[#F6F4EF]/85 px-4 py-3 shadow-[0_8px_30px_rgb(20,20,19,0.04)] backdrop-blur-md">
         <div className="flex items-center gap-2.5 sm:gap-3">
@@ -504,7 +504,7 @@ export function LandingWorkspace() {
 
       {/* Optional Minimalist Voice Mic Check Drawer */}
       {showMicCheck && (
-        <section className="rounded-3xl border border-[#E6E2DA] bg-white p-6 shadow-[0_14px_35px_-15px_rgba(20,20,19,0.08)]">
+        <section className="mt-4 rounded-3xl border border-[#E6E2DA] bg-white p-6 shadow-[0_14px_35px_-15px_rgba(20,20,19,0.08)]">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
             <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6B6862]">
               Live Voice-to-Text Test
@@ -517,8 +517,9 @@ export function LandingWorkspace() {
         </section>
       )}
 
+      <div className="mt-5 space-y-14 sm:mt-6 sm:space-y-16">
       {/* Editorial Motion-First Hero + Elevated Product Studio Frame */}
-      <section className="grid items-center gap-10 pt-2 lg:grid-cols-12 lg:gap-12">
+      <section className="grid items-start gap-8 lg:grid-cols-12 lg:gap-10">
         <div className="aangan-hero-enter lg:col-span-6">
           <div className="inline-flex items-center gap-2 rounded-full border border-[#E6E2DA] bg-white px-3 py-1 shadow-2xs">
             <span className="h-1.5 w-1.5 rounded-full bg-[#1E6B43]" />
@@ -527,15 +528,15 @@ export function LandingWorkspace() {
             </span>
           </div>
 
-          <h1 className="mt-5 text-4xl font-semibold leading-[1.05] tracking-[-0.03em] text-[#141413] sm:text-[52px]">
+          <h1 className="mt-4 text-4xl font-semibold leading-[1.06] tracking-[-0.03em] text-[#141413] sm:text-[50px]">
             Hear your family.{" "}
             <span className="text-[#C84B24]">Know when to call.</span>
           </h1>
-          <p className="mt-5 max-w-xl text-base leading-relaxed text-[#6B6862]">
+          <p className="mt-4 max-w-xl text-base leading-relaxed text-[#6B6862]">
             Elders speak in their comfort tongue. Each listener hears the note in theirs—and Gemini AI turns quiet updates into one thoughtful phone call today.
           </p>
 
-          <div className="mt-8 flex flex-wrap items-center gap-3">
+          <div className="mt-6 flex flex-wrap items-center gap-3">
             <button
               type="button"
               onClick={() => void handleLaunchDemo()}
@@ -553,11 +554,11 @@ export function LandingWorkspace() {
             </a>
           </div>
 
-          <p className="mt-4 text-xs text-[#9C978E]">
+          <p className="mt-3.5 text-xs text-[#9C978E]">
             No logins or downloads · Private unguessable links · Synthetic judge demo
           </p>
 
-          <div className="mt-8 grid grid-cols-3 gap-4 border-t border-[#E6E2DA] pt-5">
+          <div className="mt-6 grid grid-cols-3 gap-4 border-t border-[#E6E2DA] pt-4">
             <div>
               <p className="font-mono text-lg font-semibold tracking-tight text-[#141413]">
                 11 scripts
@@ -1849,6 +1850,7 @@ export function LandingWorkspace() {
           </div>
         );
       })()}
+      </div>
     </div>
   );
 }

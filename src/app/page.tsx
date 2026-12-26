@@ -11,7 +11,7 @@ export default function HomePage() {
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#141413]/12 to-transparent"
       />
-      <main className="relative mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-6 sm:px-8 sm:py-10">
+      <main className="relative mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pt-3 pb-8 sm:px-8 sm:pt-4 sm:pb-12">
         <LandingWorkspace />
       </main>
     </div>
