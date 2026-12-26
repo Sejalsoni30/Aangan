@@ -5,7 +5,12 @@ import { useCallback, useEffect, useState } from "react";
 import { CallTodayCard } from "@/components/CallTodayCard";
 import { CourtyardSkeleton } from "@/components/CourtyardSkeleton";
 import { DocumentScanner } from "@/components/DocumentScanner";
-import { CheckIcon, CopyIcon, ShareIcon } from "@/components/Icons";
+import {
+  BellAlertIcon,
+  CheckIcon,
+  CopyIcon,
+  ShareIcon,
+} from "@/components/Icons";
 import { NoteCard } from "@/components/NoteCard";
 import { RecapDictateModal } from "@/components/RecapDictateModal";
 import { VoiceRecorder } from "@/components/VoiceRecorder";
@@ -45,6 +50,7 @@ export function CourtyardClient({ token, mode }: CourtyardClientProps) {
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [recapTarget, setRecapTarget] = useState<CallPriorityCard | null>(null);
+  const [demoSimUrgent, setDemoSimUrgent] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [confirmDeleteCourtyard, setConfirmDeleteCourtyard] = useState(false);
   const [deletingCourtyard, setDeletingCourtyard] = useState(false);
@@ -287,9 +293,25 @@ export function CourtyardClient({ token, mode }: CourtyardClientProps) {
               ← {ui.appName}
             </Link>
             {snapshot.courtyard.is_demo && (
-              <span className="rounded-full border border-[#E6E2DA] bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#6B6862]">
-                Demo family
-              </span>
+              <>
+                <span className="rounded-full border border-[#E6E2DA] bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#6B6862]">
+                  Demo family
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setDemoSimUrgent((v) => !v)}
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors ${
+                    demoSimUrgent
+                      ? "border-red-300 bg-red-50 text-[#B91C1C]"
+                      : "border-[#E6E2DA] bg-white text-[#6B6862] hover:border-[#C84B24] hover:text-[#141413]"
+                  }`}
+                >
+                  <BellAlertIcon className="h-3 w-3" />
+                  <span>
+                    {demoSimUrgent ? "SOS simulation: ON (95%)" : "Simulate >90% SOS"}
+                  </span>
+                </button>
+              </>
             )}
           </div>
 
@@ -363,6 +385,33 @@ export function CourtyardClient({ token, mode }: CourtyardClientProps) {
       <div className="mt-6 space-y-6">
         {activeTab === "today" && (
           <>
+            {snapshot.courtyard.is_demo && demoSimUrgent && (
+              <section className="rounded-2xl border border-[#B91C1C]/40 bg-red-50/75 p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#B91C1C]">
+                    <BellAlertIcon className="h-3.5 w-3.5" />
+                    Simulated Escalation · Routine (32%) → Urgent SOS (95%)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setDemoSimUrgent(false)}
+                    className="text-xs font-medium text-[#6B6862] hover:text-[#141413]"
+                  >
+                    Reset to routine
+                  </button>
+                </div>
+                <p className="mt-2 text-sm font-medium text-[#141413]">
+                  Example escalation: &ldquo;Feeling dizzy since morning and missed BP medicine.&rdquo; Priority jumped past 90%—pinning Nani #1 and preparing a WhatsApp fallback alert for coordinators.
+                </p>
+                <div className="mt-3 rounded-xl border border-[#D8EBDD] bg-white px-3.5 py-2.5 text-xs text-[#262523]">
+                  <span className="font-semibold text-[#1E6B43]">
+                    WhatsApp Alert Preview:{" "}
+                  </span>
+                  &ldquo;Aangan Urgent Alert (95%) — Nani reported dizziness and missed BP tablets. Tap to call or open courtyard.&rdquo;
+                </div>
+              </section>
+            )}
+
             {snapshot.callQueue.length === 0 ? (
               <div className="rounded-2xl border border-[#CBE2D1] bg-[#F3FAF5] px-5 py-4 text-sm text-[#14281D]">
                 {ui.allCaughtUp}

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRightIcon,
+  BellAlertIcon,
   CameraIcon,
   CheckIcon,
   CopyIcon,
@@ -12,6 +13,7 @@ import {
   PhoneIcon,
   PlayIcon,
   ShareIcon,
+  ShieldIcon,
 } from "@/components/Icons";
 import { SaarasTestBench } from "@/components/SaarasTestBench";
 import { AANGAN_LANGUAGES, getLanguageDisplayName } from "@/lib/languages";
@@ -67,6 +69,7 @@ export function LandingWorkspace() {
     prescription: false,
     bill: false,
   });
+  const [simEscalation, setSimEscalation] = useState<"routine" | "urgent">("urgent");
   const [previewPlaying, setPreviewPlaying] = useState<PreviewPlaybackKind | null>(null);
   const [previewLoading, setPreviewLoading] = useState<PreviewPlaybackKind | null>(null);
   const [previewProgress, setPreviewProgress] = useState(0);
@@ -953,6 +956,147 @@ export function LandingWorkspace() {
               );
             })}
           </div>
+        </div>
+      </section>
+
+      {/* Transparent Privacy & Interactive Urgent Escalation (>90%) Simulator */}
+      <section className="grid gap-6 border-t border-[#E6E2DA] pt-10 lg:grid-cols-12">
+        <div className="space-y-4 lg:col-span-5">
+          <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1E6B43]">
+            <ShieldIcon className="h-4 w-4" />
+            <span>Trust &amp; Family Safety</span>
+          </div>
+          <h2 className="text-xl font-semibold tracking-tight text-[#141413]">
+            Built for real parents—private by design, loud when urgent
+          </h2>
+          <p className="text-xs leading-relaxed text-[#6B6862]">
+            Families only adopt tools they trust. Every note stays inside private unguessable links with zero noisy group-chat spam unless priority crosses 90%.
+          </p>
+
+          <ul className="space-y-3 pt-1 text-xs text-[#262523]">
+            <li className="flex items-start gap-2.5">
+              <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[#1E6B43]" />
+              <span>
+                <strong className="font-semibold text-[#141413]">Private token links only:</strong>{" "}
+                Tokens are SHA-256 hashed server-side; Firestore and Storage deny all direct browser reads or writes.
+              </span>
+            </li>
+            <li className="flex items-start gap-2.5">
+              <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[#1E6B43]" />
+              <span>
+                <strong className="font-semibold text-[#141413]">Medical &amp; scam caution:</strong>{" "}
+                Paper scans quote only what is printed and always remind elders to confirm with a doctor or family.
+              </span>
+            </li>
+            <li className="flex items-start gap-2.5">
+              <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[#1E6B43]" />
+              <span>
+                <strong className="font-semibold text-[#141413]">One-click erase:</strong>{" "}
+                Delete any individual voice note or permanently wipe the entire courtyard and cached audio anytime.
+              </span>
+            </li>
+          </ul>
+        </div>
+
+        {/* Simulated Priority Threshold Escalator */}
+        <div className="rounded-2xl border border-[#E6E2DA] bg-white p-5 sm:p-6 lg:col-span-7">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F0EDE6] pb-4">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#9C978E]">
+                Interactive Escalation Preview
+              </p>
+              <p className="mt-0.5 text-sm font-semibold text-[#141413]">
+                See what happens when a note crosses 90% priority
+              </p>
+            </div>
+
+            <div className="flex gap-1 rounded-xl border border-[#E6E2DA] bg-[#FAF9F6] p-1">
+              <button
+                type="button"
+                onClick={() => setSimEscalation("routine")}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  simEscalation === "routine"
+                    ? "bg-[#141413] text-white"
+                    : "text-[#6B6862] hover:text-[#141413]"
+                }`}
+              >
+                Routine (32%)
+              </button>
+              <button
+                type="button"
+                onClick={() => setSimEscalation("urgent")}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  simEscalation === "urgent"
+                    ? "bg-[#B91C1C] text-white"
+                    : "text-[#6B6862] hover:text-[#141413]"
+                }`}
+              >
+                Urgent SOS (94%)
+              </button>
+            </div>
+          </div>
+
+          {simEscalation === "routine" ? (
+            <div className="mt-4 space-y-4">
+              <div className="rounded-xl border border-[#F0EDE6] bg-[#FAF9F6] p-4">
+                <div className="flex items-center justify-between text-[11px] text-[#6B6862]">
+                  <span>Nani · Voice Note (Hindi → {getLanguageDisplayName(previewLang)})</span>
+                  <span className="rounded-full border border-[#E6E2DA] bg-white px-2 py-0.5 font-medium text-[#6B6862]">
+                    32% priority
+                  </span>
+                </div>
+                <p className="mt-2 text-sm text-[#141413]">
+                  &ldquo;Had lunch early today and watered the balcony jasmine plants.&rdquo;
+                </p>
+              </div>
+
+              <div className="flex items-center justify-between rounded-xl border border-[#CBE2D1] bg-[#F3FAF5] px-4 py-3 text-xs text-[#14281D]">
+                <span>Saved calmly to Courtyard · Warm check-in for weekend call</span>
+                <span className="font-semibold text-[#1E6B43]">No urgent push</span>
+              </div>
+            </div>
+          ) : (
+            <div className="mt-4 space-y-4">
+              <div className="rounded-xl border border-red-200 bg-red-50/60 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <span className="font-semibold text-[#141413]">
+                    Nani · Health Note Detected
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-white px-2.5 py-0.5 font-semibold text-[#B91C1C]">
+                    <BellAlertIcon className="h-3 w-3" />
+                    Urgent Alert · 94%
+                  </span>
+                </div>
+                <p className="mt-2 text-sm font-medium text-[#141413]">
+                  &ldquo;Feeling dizzy since morning and my BP tablets finished yesterday.&rdquo;
+                </p>
+              </div>
+
+              {/* WhatsApp Fallback Alert Mockup */}
+              <div className="rounded-xl border border-[#CBE2D1] bg-[#F3FAF5] p-4">
+                <div className="flex items-center justify-between text-[11px] font-semibold text-[#1E6B43]">
+                  <span>WhatsApp Coordinator Fallback Alert Preview</span>
+                  <span>&gt;90% Escalation Rule</span>
+                </div>
+                <div className="mt-2 rounded-lg border border-[#D8EBDD] bg-white p-3 text-xs leading-relaxed text-[#141413]">
+                  <p className="font-semibold text-[#B91C1C]">
+                    Aangan Urgent Alert (94%) — Call Nani now
+                  </p>
+                  <p className="mt-1 text-[#262523]">
+                    Nani reported dizziness since morning and ran out of BP tablets yesterday. Open Courtyard or tap to dial +91 ••••••0001.
+                  </p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-[#6B6862]">
+                    <span className="rounded bg-[#FAF9F6] px-2 py-0.5 font-medium text-[#141413]">
+                      Pinned #1 on Call Today
+                    </span>
+                    <span className="rounded bg-[#FAF9F6] px-2 py-0.5 font-medium text-[#1E6B43]">
+                      1-tap WhatsApp sibling share ready
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </section>
 
