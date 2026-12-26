@@ -536,7 +536,7 @@ export function CourtyardClient({ token, mode }: CourtyardClientProps) {
             {snapshot.recaps.length > 0 && (
               <section className="rounded-2xl border border-[#E6E2DA] bg-white p-5">
                 <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6B6862]">
-                  Recent Call Recaps (Dictate)
+                  Recent Call Recaps
                 </h3>
                 <div className="mt-3 divide-y divide-[#F0EDE6]">
                   {snapshot.recaps.map((recap) => (

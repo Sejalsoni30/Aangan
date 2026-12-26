@@ -2,7 +2,7 @@ import { metric } from "@vercel/functions";
 import { z } from "zod";
 import { NotFoundAccessError, resolveAccessToken } from "@/lib/courtyard-service";
 import { getDbAdmin } from "@/lib/db/server";
-import { mapSarvamError } from "@/lib/sarvam/client";
+import { mapAiError } from "@/lib/ai/service";
 import type { ThreadRow } from "@/lib/types";
 
 const UpdateThreadSchema = z.object({
@@ -54,7 +54,7 @@ export async function PATCH(
     if (err instanceof NotFoundAccessError) {
       return Response.json({ error: err.message }, { status: 404 });
     }
-    const mapped = mapSarvamError(err);
+    const mapped = mapAiError(err);
     return Response.json({ error: mapped.userMessage }, { status: mapped.status });
   }
 }

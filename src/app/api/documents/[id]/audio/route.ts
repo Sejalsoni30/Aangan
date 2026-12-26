@@ -1,7 +1,7 @@
+import { mapAiError } from "@/lib/ai/service";
 import { NotFoundAccessError, resolveAccessToken } from "@/lib/courtyard-service";
 import { getDbAdmin } from "@/lib/db/server";
 import { downloadPrivateBytes } from "@/lib/db/storage";
-import { mapSarvamError } from "@/lib/sarvam/client";
 import type { DocumentRow } from "@/lib/types";
 
 export async function GET(
@@ -45,7 +45,7 @@ export async function GET(
     if (err instanceof NotFoundAccessError) {
       return Response.json({ error: err.message }, { status: 404 });
     }
-    const mapped = mapSarvamError(err);
+    const mapped = mapAiError(err);
     return Response.json({ error: mapped.userMessage }, { status: mapped.status });
   }
 }

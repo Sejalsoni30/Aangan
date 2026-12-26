@@ -2,7 +2,7 @@ import { metric } from "@vercel/functions";
 import { z } from "zod";
 import { createCourtyardWithMembers } from "@/lib/courtyard-service";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
-import { mapSarvamError } from "@/lib/sarvam/client";
+import { mapAiError } from "@/lib/ai/service";
 
 const CreateCourtyardSchema = z.object({
   courtyardName: z.string().min(2).max(80),
@@ -49,7 +49,7 @@ export async function POST(request: Request) {
     return Response.json(result, { status: 201 });
   } catch (err) {
     metric("courtyards.created", 1, { outcome: "error" });
-    const mapped = mapSarvamError(err);
+    const mapped = mapAiError(err);
     return Response.json(
       { error: mapped.userMessage },
       { status: mapped.status }

@@ -1,8 +1,8 @@
 import { metric } from "@vercel/functions";
+import { mapAiError } from "@/lib/ai/service";
+import { MAX_AUDIO_BYTES, resolveAudioFormat } from "@/lib/audio/format";
 import { NotFoundAccessError, processFamilyNote } from "@/lib/courtyard-service";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
-import { mapSarvamError } from "@/lib/sarvam/client";
-import { MAX_AUDIO_BYTES, resolveAudioFormat } from "@/lib/sarvam/saaras";
 
 export async function POST(request: Request) {
   const startedAt = performance.now();
@@ -98,7 +98,7 @@ export async function POST(request: Request) {
     if (err instanceof NotFoundAccessError) {
       return Response.json({ error: err.message }, { status: 404 });
     }
-    const mapped = mapSarvamError(err);
+    const mapped = mapAiError(err);
     const message =
       mapped.code === "unexpected_error" && err instanceof Error
         ? err.message

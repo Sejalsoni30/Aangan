@@ -1,9 +1,12 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { isAiConfigured, resolveAiProvider } from "../src/lib/ai/config";
+import {
+  synthesizeSpeech,
+  transcribeSpeech,
+  translateFamilyText,
+} from "../src/lib/ai/service";
 import { AANGAN_LANGUAGES } from "../src/lib/languages";
-import { transcribeWithSaaras } from "../src/lib/sarvam/saaras";
-import { translateText } from "../src/lib/sarvam/translate";
-import { synthesizeWithBulbul } from "../src/lib/sarvam/tts";
 
 function loadEnvLocal() {
   for (const filename of [".env.local", ".env"]) {
@@ -43,40 +46,42 @@ const SAMPLE_LINES: Record<string, string> = {
 async function run() {
   loadEnvLocal();
 
-  if (!process.env.SARVAM_API_KEY?.trim()) {
-    console.error("ERROR: SARVAM_API_KEY is not set in .env.local or environment.");
+  if (!isAiConfigured()) {
+    console.error("ERROR: GEMINI_API_KEY (or SARVAM_API_KEY) is not set in .env.local or environment.");
     process.exit(1);
   }
 
-  console.log("Testing Aangan voice loop across 11 languages (Speech -> Text -> Translate -> Speech)...\n");
+  console.log(
+    `Testing Aangan voice loop across 11 languages using [${resolveAiProvider()}] (Speech -> Text -> Translate -> Speech)...\n`
+  );
   const results: Array<{ code: string; label: string; pass: boolean; detail: string }> = [];
 
   for (const lang of AANGAN_LANGUAGES) {
     const started = Date.now();
     const seedSentence = SAMPLE_LINES[lang.code];
     try {
-      // 1. Seed spoken clip via Bulbul v4 Flash
-      const seedAudio = await synthesizeWithBulbul({
+      // 1. Seed spoken clip
+      const seedAudio = await synthesizeSpeech({
         text: seedSentence,
         languageCode: lang.code,
         speakerGender: "Female",
       });
 
-      // 2. Speech -> Text via Saaras v4
-      const stt = await transcribeWithSaaras({
+      // 2. Speech -> Text
+      const stt = await transcribeSpeech({
         buffer: seedAudio.audioBuffer,
-        filename: "sample.mp3",
-        contentType: "audio/mpeg",
+        filename: seedAudio.contentType.includes("wav") ? "sample.wav" : "sample.mp3",
+        contentType: seedAudio.contentType,
         languageCode: lang.code,
         mode: "codemix",
       });
       if (!stt.transcript.trim()) {
-        throw new Error("Saaras v4 returned empty transcript");
+        throw new Error("STT returned empty transcript");
       }
 
       // 3. Text -> Translate (to English or Hindi, then back to target language)
       const bridgeTarget = lang.code === "en-IN" ? "hi-IN" : "en-IN";
-      const toBridge = await translateText({
+      const toBridge = await translateFamilyText({
         text: stt.transcript,
         sourceLanguageCode: lang.code,
         targetLanguageCode: bridgeTarget,
@@ -85,7 +90,7 @@ async function run() {
         throw new Error(`Translation to ${bridgeTarget} returned empty text`);
       }
 
-      const backToTarget = await translateText({
+      const backToTarget = await translateFamilyText({
         text: toBridge.translatedText,
         sourceLanguageCode: bridgeTarget,
         targetLanguageCode: lang.code,
@@ -94,14 +99,14 @@ async function run() {
         throw new Error(`Back-translation to ${lang.code} returned empty text`);
       }
 
-      // 4. Text -> Speech via Bulbul v4 Flash
-      const outAudio = await synthesizeWithBulbul({
+      // 4. Text -> Speech
+      const outAudio = await synthesizeSpeech({
         text: backToTarget.translatedText,
         languageCode: lang.code,
         speakerGender: "Female",
       });
       if (outAudio.audioBuffer.byteLength < 1000) {
-        throw new Error("Bulbul v4 audio output unexpectedly small");
+        throw new Error("TTS audio output unexpectedly small");
       }
 
       const ms = Date.now() - started;

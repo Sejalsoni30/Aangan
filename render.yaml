@@ -11,10 +11,14 @@ services:
         value: production
       - key: NODE_VERSION
         value: "22"
-      - key: DATABASE_PROVIDER
+      - key: AI_PROVIDER
         value: auto
+      - key: GEMINI_API_KEY
+        sync: false
       - key: SARVAM_API_KEY
         sync: false
+      - key: DATABASE_PROVIDER
+        value: auto
       - key: FIREBASE_PROJECT_ID
         sync: false
       - key: FIREBASE_CLIENT_EMAIL

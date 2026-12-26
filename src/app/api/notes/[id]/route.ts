@@ -2,7 +2,7 @@ import {
   deleteNoteFromCourtyard,
   NotFoundAccessError,
 } from "@/lib/courtyard-service";
-import { mapSarvamError } from "@/lib/sarvam/client";
+import { mapAiError } from "@/lib/ai/service";
 
 export async function DELETE(
   request: Request,
@@ -27,7 +27,7 @@ export async function DELETE(
     }
     const message =
       err instanceof Error ? err.message : "Could not delete voice note.";
-    const mapped = mapSarvamError(err);
+    const mapped = mapAiError(err);
     return Response.json(
       { error: mapped.code === "unexpected_error" ? message : mapped.userMessage },
       { status: mapped.status === 500 && message.includes("Only the") ? 403 : mapped.status }

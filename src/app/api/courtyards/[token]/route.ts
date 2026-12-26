@@ -6,7 +6,7 @@ import {
   NotFoundAccessError,
 } from "@/lib/courtyard-service";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
-import { mapSarvamError } from "@/lib/sarvam/client";
+import { mapAiError } from "@/lib/ai/service";
 
 const AddMemberSchema = z.object({
   name: z.string().min(1).max(60),
@@ -31,7 +31,7 @@ export async function GET(
     if (err instanceof NotFoundAccessError) {
       return Response.json({ error: err.message }, { status: 404 });
     }
-    const mapped = mapSarvamError(err);
+    const mapped = mapAiError(err);
     return Response.json({ error: mapped.userMessage }, { status: mapped.status });
   }
 }
@@ -67,7 +67,7 @@ export async function POST(
       return Response.json({ error: err.message }, { status: 404 });
     }
     const message = err instanceof Error ? err.message : "Could not add member.";
-    const mapped = mapSarvamError(err);
+    const mapped = mapAiError(err);
     return Response.json(
       { error: mapped.code === "unexpected_error" ? message : mapped.userMessage },
       { status: mapped.status === 500 && message.includes("coordinator") ? 403 : mapped.status }
@@ -89,7 +89,7 @@ export async function DELETE(
     }
     const message =
       err instanceof Error ? err.message : "Could not delete courtyard.";
-    const mapped = mapSarvamError(err);
+    const mapped = mapAiError(err);
     return Response.json(
       { error: mapped.code === "unexpected_error" ? message : mapped.userMessage },
       { status: mapped.status === 500 && message.includes("coordinator") ? 403 : mapped.status }

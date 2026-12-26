@@ -14,6 +14,7 @@
     "seed:demo-audio": "tsx scripts/seed-demo-audio.ts"
   },
   "dependencies": {
+    "@google/genai": "^3.12.0",
     "@supabase/supabase-js": "^2.121.0",
     "@vercel/config": "^0.16.5",
     "@vercel/functions": "^4.0.8",

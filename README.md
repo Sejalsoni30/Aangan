@@ -25,31 +25,31 @@ Multigenerational Indian families drift out of calling habit—not because they 
 flowchart TD
     Elder["Elder Screen (/e/token)<br/>2 huge buttons + Photo scan"] -->|WebM / MP4 <=30s| API["Next.js App Router API (/api/*)"]
     Member["Family Courtyard (/c/token, /m/token)<br/>Call Nani today + Threads + Dictate"] -->|Audio / Text / Photo| API
-    API -->|POST /speech-to-text saaras:v4| Saaras["Sarvam Saaras v4<br/>Code-mixed STT + keyterms"]
-    Saaras --> Translate["Sarvam Mayura / Sarvam-Translate<br/>POST /translate"]
-    Translate --> Bulbul["Sarvam Bulbul v4 Flash<br/>POST /text-to-speech MP3 cache"]
-    Saaras --> LLM["Sarvam 105B<br/>POST /v2/chat/completions tool calling"]
-    LLM --> Prism["Sarvam Prism<br/>POST /v2/systemone urgency probability"]
-    API -->|POST /doc-ai/v1/job/extract| DocAI["Sarvam Document AI<br/>sarvam-vision-v1"]
-    API -->|POST /v2/dictate| Dictate["Sarvam Dictate<br/>Post-call voice recap"]
+    API -->|AI Router (src/lib/ai/service.ts)| STT["Gemini Multimodal / Saaras v4<br/>Code-mixed STT + keyterms"]
+    STT --> Translate["Gemini / Mayura &amp; Translate<br/>11 Indian languages + English"]
+    Translate --> TTS["Gemini TTS (WAV) / Bulbul v4<br/>Per-(note, lang) audio cache"]
+    STT --> Threads["Gemini JSON / Sarvam 105B<br/>Grounded threads + Call prep"]
+    Threads --> Urgency["Gemini Scoring / Sarvam Prism<br/>Urgency probability ranking"]
+    API -->|Photo scan| DocAI["Gemini Vision / Doc AI<br/>Printed text + Dates"]
+    API -->|Post-call audio| Dictate["Gemini / Sarvam Dictate<br/>Clean recap + Thread updates"]
     API <--> DB["Firebase (Firestore + Storage)<br/>or Supabase (Postgres + Storage)"]
 ```
 
 ---
 
-## Sarvam AI Stack & File Mapping
+## AI Engine Stack & File Mapping
 
-Every Sarvam call runs strictly **server-side** using `SARVAM_API_KEY` (`api-subscription-key` header) via the official `sarvamai` SDK. Deprecated models (`sarvam-30b`, `sarvam-m`, `saarika:v2.5`, `saaras:v2.5`) and the legacy `/doc-digitization/job/v1` API are not used anywhere.
+All AI requests run strictly **server-side** using `GEMINI_API_KEY` via the official `@google/genai` SDK (with optional Sarvam AI fallback if `SARVAM_API_KEY` is configured instead of Gemini, routed through [`src/lib/ai/service.ts`](src/lib/ai/service.ts)).
 
-| Sarvam Product | Model / Endpoint | Purpose in Aangan | Calling File |
+| Capability | Gemini Module (Primary, `GEMINI_API_KEY`) | Optional Sarvam Fallback (`SARVAM_API_KEY`) | Role in Aangan |
 |---|---|---|---|
-| **Saaras v4 (STT)** | `saaras:v4` · `POST /speech-to-text` | Transcribe <=30s family voice notes in code-mixed speech with family-name `keyterms` | [`src/lib/sarvam/saaras.ts`](src/lib/sarvam/saaras.ts) |
-| **Mayura & Sarvam-Translate** | `mayura:v1` / `sarvam-translate:v1` · `POST /translate` | Translate notes & document readbacks (`mayura:v1` for English ↔ Indic colloquial; `sarvam-translate:v1` for Indic ↔ Indic) | [`src/lib/sarvam/translate.ts`](src/lib/sarvam/translate.ts) |
-| **Bulbul v4 Flash (TTS)** | `bulbul:v4-flash` · `POST /text-to-speech` | Synthesize cached MP3 audio per `(note_id, language_code)` with verified v4 persona IDs | [`src/lib/sarvam/tts.ts`](src/lib/sarvam/tts.ts) |
-| **Sarvam 105B** | `sarvam-105b` · `POST /v2/chat/completions` | Tool calling to extract grounded threads (`health`, `event`, `worry`, `request`, `good_news`) + generate "3 things to ask" | [`src/lib/sarvam/threads.ts`](src/lib/sarvam/threads.ts) |
-| **Sarvam Prism (Decisions)** | `sarvam-prism` · `POST /v2/systemone` | Calibrated `noul` probability & urgency `score` to rank who to call first | [`src/lib/sarvam/prism.ts`](src/lib/sarvam/prism.ts) |
-| **Document AI** | `sarvam-vision-v1` · `POST /doc-ai/v1/job/extract` | Parse elder photos of bills, letters, and prescriptions; read back strictly what is printed + family/doctor confirmation disclaimer | [`src/lib/sarvam/doc-ai.ts`](src/lib/sarvam/doc-ai.ts) |
-| **Dictate** | `POST /v2/dictate` | Clean post-call voice recaps with family vocabulary & structured thread close/follow-up updates | [`src/lib/sarvam/dictate.ts`](src/lib/sarvam/dictate.ts) |
+| **Speech-to-Text** | [`src/lib/gemini/stt.ts`](src/lib/gemini/stt.ts) (`gemini-3.6-flash` inline audio) | [`src/lib/sarvam/saaras.ts`](src/lib/sarvam/saaras.ts) (`saaras:v4`) | Transcribe <=30s family voice notes in code-mixed speech with family-name `keyterms` |
+| **Translation** | [`src/lib/gemini/translate.ts`](src/lib/gemini/translate.ts) | [`src/lib/sarvam/translate.ts`](src/lib/sarvam/translate.ts) | Translate notes & readbacks across 11 Indian languages + English |
+| **Text-to-Speech** | [`src/lib/gemini/tts.ts`](src/lib/gemini/tts.ts) (`gemini-3.8-flash-tts`, WAV normalized) | [`src/lib/sarvam/tts.ts`](src/lib/sarvam/tts.ts) (`bulbul:v4-flash`) | Synthesize cached spoken audio per `(note_id, language_code)` |
+| **Threads & Call Prep** | [`src/lib/gemini/threads.ts`](src/lib/gemini/threads.ts) | [`src/lib/sarvam/threads.ts`](src/lib/sarvam/threads.ts) | Extract grounded threads (`health`, `event`, `worry`, `request`, `good_news`) + generate "3 things to ask" |
+| **Urgency Ranking** | [`src/lib/gemini/urgency.ts`](src/lib/gemini/urgency.ts) | [`src/lib/sarvam/prism.ts`](src/lib/sarvam/prism.ts) | Score priority probability to rank who to call first |
+| **Paper / Prescription Scan** | [`src/lib/gemini/doc-ai.ts`](src/lib/gemini/doc-ai.ts) | [`src/lib/sarvam/doc-ai.ts`](src/lib/sarvam/doc-ai.ts) | Extract printed text & dates + spoken disclaimer *"Please confirm with a doctor or family."* |
+| **Post-Call Recap** | [`src/lib/gemini/dictate.ts`](src/lib/gemini/dictate.ts) | [`src/lib/sarvam/dictate.ts`](src/lib/sarvam/dictate.ts) | Turn post-call voice notes into clean recaps + structured thread closures/follow-ups |
 
 ---
 
@@ -73,10 +73,11 @@ npm run test:languages
 
 ### 1. Environment variables
 
-Copy `.env.example` to `.env.local` (never commit `.env.local`). Aangan supports **Firebase (Cloud Firestore)** or **Supabase**:
+Copy `.env.example` to `.env.local` (never commit `.env.local`). Aangan uses **Gemini (`GEMINI_API_KEY`)** by default (or `SARVAM_API_KEY` if preferred) with **Firebase (Cloud Firestore)** or **Supabase**:
 
 ```env
-SARVAM_API_KEY=your_sarvam_key
+AI_PROVIDER=auto
+GEMINI_API_KEY=your_gemini_api_key
 DATABASE_PROVIDER=auto
 
 # Option A: Firebase (Firestore + optional Storage bucket)
@@ -117,12 +118,12 @@ Open `http://localhost:3000`.
 
 - **Vercel** ([`vercel.ts`](vercel.ts)):
   1. Push to GitHub and import the repository in Vercel.
-  2. Add `SARVAM_API_KEY` and your Firebase env vars (`FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`, optional `FIREBASE_STORAGE_BUCKET`) — or Supabase env vars — as **Secret** environment variables.
+  2. Add `GEMINI_API_KEY` (or `SARVAM_API_KEY`) and your Firebase env vars (`FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`, optional `FIREBASE_STORAGE_BUCKET`) — or Supabase env vars — as **Secret** environment variables.
   3. Deploy (`vercel --prod` or Git integration).
 
 - **Render** ([`render.yaml`](render.yaml)):
   1. In Render Dashboard, choose **New + -> Blueprint** and select `https://github.com/Sejalsoni30/Aangan`.
-  2. Fill the prompted secret environment variables (`SARVAM_API_KEY` + Firebase or Supabase credentials).
+  2. Fill the prompted secret environment variables (`GEMINI_API_KEY` + Firebase or Supabase credentials).
   3. Render runs `npm ci && npm run build`, starts `npm run start` (listening on `$PORT`), and checks `/api/health`.
 
 ---

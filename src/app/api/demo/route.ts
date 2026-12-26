@@ -2,7 +2,7 @@ import { metric } from "@vercel/functions";
 import { cookies } from "next/headers";
 import { createIsolatedDemoCourtyard } from "@/lib/courtyard-service";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
-import { mapSarvamError } from "@/lib/sarvam/client";
+import { mapAiError } from "@/lib/ai/service";
 import { generateAccessToken } from "@/lib/tokens";
 
 const DEMO_COOKIE = "aangan_demo_sid";
@@ -52,7 +52,7 @@ export async function POST(request: Request) {
     return response;
   } catch (err) {
     metric("demo.launch", 1, { outcome: "error" });
-    const mapped = mapSarvamError(err);
+    const mapped = mapAiError(err);
     return Response.json(
       { error: mapped.userMessage },
       { status: mapped.status }

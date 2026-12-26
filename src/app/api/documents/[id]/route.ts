@@ -1,15 +1,18 @@
 import { z } from "zod";
+import {
+  mapAiError,
+  scoreThreadUrgency,
+  synthesizeSpeech,
+  translateFamilyText,
+} from "@/lib/ai/service";
+import { extensionForAudioContentType } from "@/lib/audio/format";
 import { NotFoundAccessError, resolveAccessToken } from "@/lib/courtyard-service";
 import { getDbAdmin } from "@/lib/db/server";
 import { uploadPrivateBytes } from "@/lib/db/storage";
-import { mapSarvamError } from "@/lib/sarvam/client";
 import {
   checkDocumentJob,
   DOCUMENT_SAFETY_DISCLAIMER,
 } from "@/lib/sarvam/doc-ai";
-import { scoreThreadWithPrism } from "@/lib/sarvam/prism";
-import { translateText } from "@/lib/sarvam/translate";
-import { synthesizeWithBulbul } from "@/lib/sarvam/tts";
 import type { DocumentRow, ThreadRow } from "@/lib/types";
 
 const ShareDocSchema = z.object({
@@ -78,7 +81,7 @@ export async function GET(
     const englishReadback =
       checked.englishReadback ?? `Paper scanned. ${DOCUMENT_SAFETY_DISCLAIMER}`;
 
-    const translated = await translateText({
+    const translated = await translateFamilyText({
       text: englishReadback,
       sourceLanguageCode: "en-IN",
       targetLanguageCode: targetLang,
@@ -88,13 +91,14 @@ export async function GET(
 
     let readbackAudioPath: string | null = null;
     try {
-      const tts = await synthesizeWithBulbul({
+      const tts = await synthesizeSpeech({
         text: translated.translatedText,
         languageCode: targetLang,
         speakerGender: resolved.viewer.speaker_gender,
         pace: 0.9,
       });
-      const audioPath = `courtyards/${resolved.courtyard.id}/documents/${docRow.id}-readback.mp3`;
+      const ext = extensionForAudioContentType(tts.contentType);
+      const audioPath = `courtyards/${resolved.courtyard.id}/documents/${docRow.id}-readback.${ext}`;
       await uploadPrivateBytes(audioPath, tts.audioBuffer, tts.contentType);
       readbackAudioPath = audioPath;
     } catch {
@@ -118,7 +122,7 @@ export async function GET(
     if (err instanceof NotFoundAccessError) {
       return Response.json({ error: err.message }, { status: 404 });
     }
-    const mapped = mapSarvamError(err);
+    const mapped = mapAiError(err);
     return Response.json({ error: mapped.userMessage }, { status: mapped.status });
   }
 }
@@ -189,7 +193,7 @@ export async function POST(
     let urgencyProb = 0.72;
     let urgencyScore = 2.8;
     try {
-      const scored = await scoreThreadWithPrism({
+      const scored = await scoreThreadUrgency({
         person: resolved.viewer.name,
         category,
         summary: englishSummary,
@@ -234,7 +238,7 @@ export async function POST(
     if (err instanceof NotFoundAccessError) {
       return Response.json({ error: err.message }, { status: 404 });
     }
-    const mapped = mapSarvamError(err);
+    const mapped = mapAiError(err);
     return Response.json({ error: mapped.userMessage }, { status: mapped.status });
   }
 }

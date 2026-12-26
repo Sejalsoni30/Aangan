@@ -1,11 +1,7 @@
 import { metric } from "@vercel/functions";
+import { mapAiError, transcribeSpeech } from "@/lib/ai/service";
+import { MAX_AUDIO_BYTES, resolveAudioFormat } from "@/lib/audio/format";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
-import { mapSarvamError } from "@/lib/sarvam/client";
-import {
-  MAX_AUDIO_BYTES,
-  resolveAudioFormat,
-  transcribeWithSaaras,
-} from "@/lib/sarvam/saaras";
 
 const STT_RATE_LIMIT_MAX = 20;
 const STT_RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
@@ -115,7 +111,7 @@ export async function POST(request: Request) {
     const keyterms = parseKeytermsField(formData.get("keyterms"));
 
     const buffer = Buffer.from(await audioEntry.arrayBuffer());
-    const result = await transcribeWithSaaras({
+    const result = await transcribeSpeech({
       buffer,
       filename: format.filename,
       contentType: format.contentType,
@@ -127,7 +123,7 @@ export async function POST(request: Request) {
     const durationMs = Math.round(performance.now() - startedAt);
     metric("stt.requests", 1, {
       outcome: "success",
-      mode: result.mode,
+      mode: String(result.mode),
     });
     metric("stt.duration_ms", durationMs, { outcome: "success" });
 
@@ -136,7 +132,7 @@ export async function POST(request: Request) {
       duration_ms: durationMs,
     });
   } catch (err) {
-    const mapped = mapSarvamError(err);
+    const mapped = mapAiError(err);
     const durationMs = Math.round(performance.now() - startedAt);
     metric("stt.requests", 1, { outcome: "error", code: mapped.code });
     metric("stt.duration_ms", durationMs, { outcome: "error" });

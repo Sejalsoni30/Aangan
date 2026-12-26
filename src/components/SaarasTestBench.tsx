@@ -12,7 +12,7 @@ interface SttSuccessResponse {
   language_code: string | null;
   language_probability: number | null;
   mode: SttMode;
-  model: "saaras:v4";
+  model: string;
   request_id: string | null;
   duration_ms: number;
 }
@@ -327,7 +327,7 @@ export function SaarasTestBench() {
       {result && (
         <div className="rounded-xl border border-[#CBE2D1] bg-[#F3FAF5] p-4">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-[#1E6B43]">
-            Saaras v4 · {getLanguageDisplayName(result.language_code)} · {result.duration_ms} ms
+            {result.model} · {getLanguageDisplayName(result.language_code)} · {result.duration_ms} ms
           </p>
           <p className="mt-1.5 text-sm font-medium text-[#14281D]">
             {result.transcript || "(No speech detected)"}

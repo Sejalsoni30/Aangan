@@ -1,7 +1,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { isAiConfigured, resolveAiProvider } from "../src/lib/ai/config";
+import { synthesizeSpeech } from "../src/lib/ai/service";
 import { DEMO_MEMBERS, DEMO_NOTES } from "../src/lib/demo/seed-data";
-import { synthesizeWithBulbul } from "../src/lib/sarvam/tts";
 
 function loadEnvLocal() {
   for (const filename of [".env.local", ".env"]) {
@@ -26,11 +27,14 @@ function loadEnvLocal() {
 
 async function main() {
   loadEnvLocal();
-  if (!process.env.SARVAM_API_KEY?.trim()) {
-    console.error("ERROR: SARVAM_API_KEY is missing in .env.local.");
+  if (!isAiConfigured()) {
+    console.error(
+      "ERROR: Neither GEMINI_API_KEY nor SARVAM_API_KEY is set in .env.local."
+    );
     process.exit(1);
   }
 
+  console.log(`Seeding demo audio via AI provider: ${resolveAiProvider()}`);
   const baseDir = path.join(process.cwd(), "public", "demo-audio");
   const genderByAuthor = new Map(DEMO_MEMBERS.map((m) => [m.key, m.speaker_gender]));
 
@@ -41,14 +45,16 @@ async function main() {
 
     for (const [langCode, text] of Object.entries(note.renditions)) {
       const outPath = path.join(noteDir, `${langCode}.mp3`);
-      const tts = await synthesizeWithBulbul({
+      const tts = await synthesizeSpeech({
         text,
         languageCode: langCode,
         speakerGender: gender,
         pace: langCode === "hi-IN" ? 0.94 : 1.0,
       });
       writeFileSync(outPath, tts.audioBuffer);
-      console.log(`Generated ${outPath} (${tts.audioBuffer.byteLength} bytes, ${tts.speaker})`);
+      console.log(
+        `Generated ${outPath} (${tts.audioBuffer.byteLength} bytes, ${tts.model}, ${tts.speaker})`
+      );
     }
   }
 

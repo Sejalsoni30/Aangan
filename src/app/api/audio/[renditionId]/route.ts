@@ -1,10 +1,10 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { mapAiError, synthesizeSpeech } from "@/lib/ai/service";
+import { extensionForAudioContentType } from "@/lib/audio/format";
 import { NotFoundAccessError, resolveAccessToken } from "@/lib/courtyard-service";
 import { getDbAdmin } from "@/lib/db/server";
 import { downloadPrivateBytes, uploadPrivateBytes } from "@/lib/db/storage";
-import { mapSarvamError } from "@/lib/sarvam/client";
-import { synthesizeWithBulbul } from "@/lib/sarvam/tts";
 import type { NoteRenditionRow, NoteRow } from "@/lib/types";
 
 export async function GET(
@@ -64,9 +64,12 @@ export async function GET(
         );
         try {
           const bytes = await readFile(diskPath);
+          const isWav =
+            bytes.byteLength >= 4 &&
+            bytes.subarray(0, 4).toString("ascii") === "RIFF";
           return new Response(new Uint8Array(bytes), {
             headers: {
-              "Content-Type": "audio/mpeg",
+              "Content-Type": isWav ? "audio/wav" : "audio/mpeg",
               "Cache-Control": "private, max-age=3600",
             },
           });
@@ -89,9 +92,9 @@ export async function GET(
       }
     }
 
-    // 3. Synthesize via Bulbul v4 Flash and cache in private Storage
+    // 3. Synthesize via active TTS provider (Gemini or Bulbul) and cache in private Storage
     const author = resolved.members.find((m) => m.id === noteInfo.author_member_id);
-    const tts = await synthesizeWithBulbul({
+    const tts = await synthesizeSpeech({
       text: rendition.translated_text,
       languageCode: rendition.language_code,
       speakerGender: author?.speaker_gender ?? "Female",
@@ -100,12 +103,16 @@ export async function GET(
     });
 
     if (!slowMode) {
-      const storagePath = `courtyards/${resolved.courtyard.id}/notes/${noteInfo.id}/${rendition.language_code}.mp3`;
+      const ext = extensionForAudioContentType(tts.contentType);
+      const storagePath = `courtyards/${resolved.courtyard.id}/notes/${noteInfo.id}/${rendition.language_code}.${ext}`;
       try {
         await uploadPrivateBytes(storagePath, tts.audioBuffer, tts.contentType);
         await db
           .from<NoteRenditionRow>("note_renditions")
-          .update({ tts_audio_path: storagePath })
+          .update({
+            tts_audio_path: storagePath,
+            tts_content_type: tts.contentType,
+          })
           .eq("id", rendition.id);
       } catch {
         // Return synthesized audio even if storage caching fails
@@ -122,7 +129,7 @@ export async function GET(
     if (err instanceof NotFoundAccessError) {
       return Response.json({ error: err.message }, { status: 404 });
     }
-    const mapped = mapSarvamError(err);
+    const mapped = mapAiError(err);
     return Response.json({ error: mapped.userMessage }, { status: mapped.status });
   }
 }

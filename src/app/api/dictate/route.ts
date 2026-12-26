@@ -1,11 +1,13 @@
 import { metric } from "@vercel/functions";
+import {
+  mapAiError,
+  processDictateRecap,
+  scoreThreadUrgency,
+} from "@/lib/ai/service";
+import { MAX_AUDIO_BYTES, resolveAudioFormat } from "@/lib/audio/format";
 import { NotFoundAccessError, resolveAccessToken } from "@/lib/courtyard-service";
 import { getDbAdmin } from "@/lib/db/server";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
-import { mapSarvamError } from "@/lib/sarvam/client";
-import { dictatePostCallRecap } from "@/lib/sarvam/dictate";
-import { scoreThreadWithPrism } from "@/lib/sarvam/prism";
-import { MAX_AUDIO_BYTES, resolveAudioFormat } from "@/lib/sarvam/saaras";
 import type { ThreadRow } from "@/lib/types";
 
 export async function POST(request: Request) {
@@ -73,7 +75,7 @@ export async function POST(request: Request) {
     >[];
 
     const buffer = Buffer.from(await file.arrayBuffer());
-    const result = await dictatePostCallRecap({
+    const result = await processDictateRecap({
       buffer,
       filename: format.filename,
       contentType: format.contentType,
@@ -102,7 +104,7 @@ export async function POST(request: Request) {
       let urgencyProb = 0.55;
       let urgencyScore = 2.1;
       try {
-        const scored = await scoreThreadWithPrism({
+        const scored = await scoreThreadUrgency({
           person: targetMember.name,
           category: result.newFollowUp.category,
           summary: result.newFollowUp.summary,
@@ -158,7 +160,7 @@ export async function POST(request: Request) {
     if (err instanceof NotFoundAccessError) {
       return Response.json({ error: err.message }, { status: 404 });
     }
-    const mapped = mapSarvamError(err);
+    const mapped = mapAiError(err);
     metric("dictate.recaps", 1, { outcome: "error", code: mapped.code });
     return Response.json(
       { error: mapped.userMessage, retryable: mapped.retryable },

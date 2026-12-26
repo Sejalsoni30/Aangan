@@ -33,6 +33,9 @@ interface CreatedMemberLink {
 
 interface HealthStatus {
   ok: boolean;
+  aiProvider?: "gemini" | "sarvam" | null;
+  aiConfigured?: boolean;
+  geminiConfigured?: boolean;
   sarvamConfigured: boolean;
   databaseProvider?: "firebase" | "supabase" | null;
   databaseConfigured?: boolean;
@@ -226,7 +229,7 @@ export function LandingWorkspace() {
       if (!res.ok || !payload.coordinatorToken) {
         setDemoError(
           payload.error ??
-            "Could not open the demo family right now. Configure Sarvam and Firebase or Supabase env vars in .env.local."
+            "Could not open the demo family right now. Configure GEMINI_API_KEY (or SARVAM_API_KEY) and Firebase or Supabase env vars."
         );
         return;
       }
@@ -328,16 +331,25 @@ export function LandingWorkspace() {
   };
 
   const previewSample = PREVIEW_SAMPLES[previewLang] ?? PREVIEW_SAMPLES["en-IN"];
+  const aiReady = Boolean(
+    health?.aiConfigured || health?.geminiConfigured || health?.sarvamConfigured
+  );
   const dbReady = Boolean(
     health?.databaseConfigured || health?.firebaseConfigured || health?.supabaseConfigured
   );
-  const needsSetup = health !== null && (!health.sarvamConfigured || !dbReady);
+  const needsSetup = health !== null && (!aiReady || !dbReady);
   const activeDbLabel =
     health?.databaseProvider === "firebase"
       ? "Firebase DB ready"
       : health?.databaseProvider === "supabase"
         ? "Supabase DB ready"
-        : "Live services ready";
+        : "DB ready";
+  const activeStatusLabel =
+    health?.aiProvider === "gemini"
+      ? `Gemini AI · ${activeDbLabel}`
+      : health?.aiProvider === "sarvam"
+        ? `Sarvam AI · ${activeDbLabel}`
+        : activeDbLabel;
 
   return (
     <div className="space-y-16">
@@ -361,7 +373,7 @@ export function LandingWorkspace() {
                   needsSetup ? "bg-amber-500" : "bg-[#1E6B43]"
                 }`}
               />
-              {needsSetup ? "Local env setup needed" : activeDbLabel}
+              {needsSetup ? "Local env setup needed" : activeStatusLabel}
             </span>
           )}
           <button
@@ -369,20 +381,20 @@ export function LandingWorkspace() {
             onClick={() => setShowMicCheck((v) => !v)}
             className="text-xs font-medium text-[#6B6862] transition-colors hover:text-[#141413]"
           >
-            {showMicCheck ? "Close voice test" : "Saaras v4 mic test"}
+            {showMicCheck ? "Close voice test" : "Voice mic test"}
           </button>
         </div>
       </header>
 
-      {/* Optional Minimalist Saaras Mic Check Drawer */}
+      {/* Optional Minimalist Voice Mic Check Drawer */}
       {showMicCheck && (
         <section className="rounded-2xl border border-[#E6E2DA] bg-white p-6">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
             <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6B6862]">
-              Direct Saaras v4 Test
+              Live Voice-to-Text Test
             </p>
             <span className="text-xs text-[#6B6862]">
-              REST speech-to-text · auto-detects code-mixed speech
+              Multimodal STT · auto-detects code-mixed speech
             </span>
           </div>
           <SaarasTestBench />
@@ -399,7 +411,7 @@ export function LandingWorkspace() {
             Hear your family. Know when to call.
           </h1>
           <p className="mt-5 text-base leading-relaxed text-[#6B6862]">
-            Elders speak in their comfort tongue. Each listener hears the note in theirs—and Sarvam AI turns quiet updates into one thoughtful phone call today.
+            Elders speak in their comfort tongue. Each listener hears the note in theirs—and Gemini AI turns quiet updates into one thoughtful phone call today.
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -437,12 +449,12 @@ export function LandingWorkspace() {
             <div className="mt-5 rounded-xl border border-[#E6E2DA] bg-white px-4 py-3 text-xs text-[#6B6862]">
               <span className="font-semibold text-[#141413]">Local keys notice: </span>
               Add{" "}
-              {!health.sarvamConfigured ? (
+              {!aiReady ? (
                 <code className="rounded bg-[#FAF9F6] px-1 py-0.5 font-mono text-[11px] text-[#141413]">
-                  SARVAM_API_KEY
+                  GEMINI_API_KEY
                 </code>
               ) : null}
-              {!health.sarvamConfigured && !dbReady ? " and " : null}
+              {!aiReady && !dbReady ? " and " : null}
               {!dbReady ? (
                 <code className="rounded bg-[#FAF9F6] px-1 py-0.5 font-mono text-[11px] text-[#141413]">
                   Firebase or Supabase DB credentials
@@ -542,7 +554,7 @@ export function LandingWorkspace() {
             Every listener&rsquo;s own tongue
           </h2>
           <p className="mt-1 text-xs leading-relaxed text-[#6B6862]">
-            Saaras v4 transcribes code-mixed speech, Mayura adapts tone across 11 languages, and Bulbul v4 caches warm audio.
+            Multimodal speech-to-text handles code-mixed speech, adapts tone across 11 Indian languages, and caches spoken audio.
           </p>
         </div>
         <div>
@@ -551,7 +563,7 @@ export function LandingWorkspace() {
             One clear priority call
           </h2>
           <p className="mt-1 text-xs leading-relaxed text-[#6B6862]">
-            Sarvam 105B extracts grounded threads, Prism ranks urgency, and Dictate cleans post-call recaps in seconds.
+            Extracts grounded threads, ranks urgency, reads scanned bills aloud, and turns post-call recaps into updates.
           </p>
         </div>
       </section>
@@ -828,7 +840,7 @@ export function LandingWorkspace() {
 
       <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E6E2DA] pt-6 text-xs text-[#9C978E]">
         <span>
-          Saaras v4 · Mayura · Bulbul v4 · Sarvam 105B · Sarvam Prism · Document AI · Dictate
+          11 Indian languages · Gemini AI (with optional Sarvam fallback) · Firebase &amp; Supabase
         </span>
         <span>Server-side keys only · One-click courtyard deletion</span>
       </footer>

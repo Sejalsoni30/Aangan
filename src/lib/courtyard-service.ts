@@ -1,24 +1,26 @@
 import { createHash } from "node:crypto";
-import { pickBulbulV4Speaker, SUPPORTED_LANGUAGE_CODES } from "@/lib/languages";
+import { isAiConfigured } from "@/lib/ai/config";
+import {
+  buildCallPrepBrief,
+  extractFamilyThreads,
+  scoreThreadUrgency,
+  synthesizeSpeech,
+  transcribeSpeech,
+  translateFamilyText,
+} from "@/lib/ai/service";
+import { extensionForAudioContentType } from "@/lib/audio/format";
+import { getDbAdmin } from "@/lib/db/server";
+import {
+  removePrivatePaths,
+  uploadPrivateBytes,
+} from "@/lib/db/storage";
 import {
   DEMO_CALL_BRIEFS,
   DEMO_COURTYARD_NAME,
   DEMO_MEMBERS,
   DEMO_NOTES,
 } from "@/lib/demo/seed-data";
-import { scoreThreadWithPrism } from "@/lib/sarvam/prism";
-import { transcribeWithSaaras } from "@/lib/sarvam/saaras";
-import {
-  extractThreadsWithSarvam105B,
-  generateCallPrepBrief,
-} from "@/lib/sarvam/threads";
-import { translateText } from "@/lib/sarvam/translate";
-import { synthesizeWithBulbul } from "@/lib/sarvam/tts";
-import { getDbAdmin } from "@/lib/db/server";
-import {
-  removePrivatePaths,
-  uploadPrivateBytes,
-} from "@/lib/db/storage";
+import { pickBulbulV4Speaker, SUPPORTED_LANGUAGE_CODES } from "@/lib/languages";
 import { generateAccessToken, hashAccessToken } from "@/lib/tokens";
 import type {
   CallPriorityCard,
@@ -227,9 +229,9 @@ export async function getCourtyardSnapshot(
       const author = memberById.get(note.author_member_id);
       let rendition = renditionsMap.get(note.id) ?? null;
 
-      if (!rendition && process.env.SARVAM_API_KEY?.trim()) {
+      if (!rendition && isAiConfigured()) {
         try {
-          const translated = await translateText({
+          const translated = await translateFamilyText({
             text: note.raw_transcript,
             sourceLanguageCode: note.source_language,
             targetLanguageCode: viewerLang,
@@ -315,9 +317,9 @@ export async function getCourtyardSnapshot(
       let thingsToAsk = cached?.things_to_ask ?? [];
 
       if (!cached || cached.threads_fingerprint !== fp) {
-        if (process.env.SARVAM_API_KEY?.trim()) {
+        if (isAiConfigured()) {
           try {
-            const generated = await generateCallPrepBrief({
+            const generated = await buildCallPrepBrief({
               targetMember: member,
               openThreads: memberThreads,
               viewerLanguageCode: viewerLang,
@@ -588,7 +590,7 @@ export async function processFamilyNote(params: {
 
   if (params.audioBuffer && params.audioFilename && params.audioContentType) {
     inputMode = "voice";
-    const stt = await transcribeWithSaaras({
+    const stt = await transcribeSpeech({
       buffer: params.audioBuffer,
       filename: params.audioFilename,
       contentType: params.audioContentType,
@@ -657,7 +659,7 @@ export async function processFamilyNote(params: {
 
   const renditionRecords = await Promise.all(
     targetLangs.map(async (targetLang) => {
-      const translated = await translateText({
+      const translated = await translateFamilyText({
         text: rawTranscript,
         sourceLanguageCode: sourceLanguage,
         targetLanguageCode: targetLang,
@@ -666,22 +668,25 @@ export async function processFamilyNote(params: {
 
       const speaker = pickBulbulV4Speaker(targetLang, author.speaker_gender);
       let ttsAudioPath: string | null = null;
+      let ttsContentType = "audio/mpeg";
 
       if (listenerLangs.has(targetLang) && translated.translatedText) {
         try {
           const isElderListener = resolved.members.some(
             (m) => m.language_code === targetLang && m.role === "elder"
           );
-          const tts = await synthesizeWithBulbul({
+          const tts = await synthesizeSpeech({
             text: translated.translatedText,
             languageCode: targetLang,
             speakerGender: author.speaker_gender,
             speaker,
             pace: isElderListener ? 0.92 : 1.0,
           });
-          const audioPath = `courtyards/${resolved.courtyard.id}/notes/${note.id}/${targetLang}.mp3`;
+          const ext = extensionForAudioContentType(tts.contentType);
+          const audioPath = `courtyards/${resolved.courtyard.id}/notes/${note.id}/${targetLang}.${ext}`;
           await uploadPrivateBytes(audioPath, tts.audioBuffer, tts.contentType);
           ttsAudioPath = audioPath;
+          ttsContentType = tts.contentType;
         } catch {
           // Audio can still be synthesized on-demand on first play
         }
@@ -693,7 +698,7 @@ export async function processFamilyNote(params: {
         translated_text: translated.translatedText,
         tts_speaker: speaker,
         tts_audio_path: ttsAudioPath,
-        tts_content_type: "audio/mpeg",
+        tts_content_type: ttsContentType,
       };
     })
   );
@@ -706,8 +711,8 @@ export async function processFamilyNote(params: {
 
   const englishRendition = renditionRecords.find((r) => r.language_code === "en-IN");
 
-  // Extract grounded threads using Sarvam 105B tool calling
-  const extractedDrafts = await extractThreadsWithSarvam105B({
+  // Extract grounded threads using active AI model
+  const extractedDrafts = await extractFamilyThreads({
     transcript: rawTranscript,
     englishTranscript: englishRendition?.translated_text,
     authorName: author.name,
@@ -715,7 +720,7 @@ export async function processFamilyNote(params: {
     members: resolved.members,
   });
 
-  // Score every thread with Sarvam Prism and store
+  // Score every thread urgency and store
   const createdThreads: ThreadRow[] = [];
   for (const draft of extractedDrafts) {
     const matchedMember =
@@ -728,7 +733,7 @@ export async function processFamilyNote(params: {
     let urgencyProb = 0.5;
     let urgencyScore = 2.0;
     try {
-      const scored = await scoreThreadWithPrism({
+      const scored = await scoreThreadUrgency({
         person: matchedMember.name,
         category: draft.category,
         summary: draft.summary,
