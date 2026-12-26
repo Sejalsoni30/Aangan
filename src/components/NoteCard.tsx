@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { PauseIcon, PlayIcon } from "@/components/Icons";
+import { WaveformBars } from "@/components/WaveformBars";
 import { getUiStrings } from "@/lib/i18n/strings";
 import { getLanguageDisplayName } from "@/lib/languages";
 import type { NoteWithAuthor } from "@/lib/types";
@@ -167,6 +168,7 @@ export function NoteCard({
 
       {rendition && (isPlaying || currentTime > 0) && (
         <div className="mt-3 flex items-center gap-2.5">
+          {isPlaying && <WaveformBars tone="sage" bars={5} />}
           <div className="h-1 flex-1 overflow-hidden rounded-full bg-[#EFECE5]">
             <div
               className="h-full rounded-full bg-[#1E6B43] transition-[width] duration-150"

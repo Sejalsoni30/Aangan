@@ -12,6 +12,7 @@ import {
   ShareIcon,
 } from "@/components/Icons";
 import { NoteCard } from "@/components/NoteCard";
+import { NetworkBadge } from "@/components/NetworkBadge";
 import { RecapDictateModal } from "@/components/RecapDictateModal";
 import { VoiceRecorder } from "@/components/VoiceRecorder";
 import { getUiStrings } from "@/lib/i18n/strings";
@@ -315,18 +316,21 @@ export function CourtyardClient({ token, mode }: CourtyardClientProps) {
             )}
           </div>
 
-          <select
-            aria-label="Listen and read in"
-            value={activeLang}
-            onChange={(e) => void handleLanguageChange(e.target.value)}
-            className="h-9 rounded-lg border border-[#E6E2DA] bg-white px-2.5 text-xs font-medium text-[#141413] focus:border-[#C84B24] focus:outline-none"
-          >
-            {AANGAN_LANGUAGES.map((l) => (
-              <option key={l.code} value={l.code}>
-                {l.label} — {l.nativeLabel}
-              </option>
-            ))}
-          </select>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <NetworkBadge compact />
+            <select
+              aria-label="Listen and read in"
+              value={activeLang}
+              onChange={(e) => void handleLanguageChange(e.target.value)}
+              className="h-9 rounded-lg border border-[#E6E2DA] bg-white px-2.5 text-xs font-medium text-[#141413] focus:border-[#C84B24] focus:outline-none"
+            >
+              {AANGAN_LANGUAGES.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.label} — {l.nativeLabel}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
         <h1 className="mt-4 text-2xl font-semibold tracking-tight text-[#141413]">

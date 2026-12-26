@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -9,13 +9,18 @@ import {
   CameraIcon,
   CheckIcon,
   CopyIcon,
+  MicIcon,
   PauseIcon,
   PhoneIcon,
   PlayIcon,
   ShareIcon,
   ShieldIcon,
+  VolumeIcon,
 } from "@/components/Icons";
+import { NetworkBadge } from "@/components/NetworkBadge";
 import { SaarasTestBench } from "@/components/SaarasTestBench";
+import { WaveformBars } from "@/components/WaveformBars";
+import { getUiStrings } from "@/lib/i18n/strings";
 import { AANGAN_LANGUAGES, getLanguageDisplayName } from "@/lib/languages";
 import {
   PREVIEW_DOCUMENTS,
@@ -46,6 +51,7 @@ interface CreatedMemberLink {
   name: string;
   relation: string;
   role: MemberRole;
+  language_code?: string;
   access_token?: string;
 }
 
@@ -107,6 +113,37 @@ export function LandingWorkspace() {
     courtyard: { name: string; coordinator_token: string };
     members: CreatedMemberLink[];
   } | null>(null);
+  const [recapDemoState, setRecapDemoState] = useState<
+    "idle" | "recording" | "resolved"
+  >("idle");
+  const recapTimerRef = useRef<number | null>(null);
+  const [elderPreviewMember, setElderPreviewMember] =
+    useState<CreatedMemberLink | null>(null);
+  const [elderPreviewHint, setElderPreviewHint] = useState<string | null>(null);
+
+  function handleRunRecapDemo() {
+    if (recapDemoState === "recording") return;
+    if (recapTimerRef.current !== null) {
+      window.clearTimeout(recapTimerRef.current);
+    }
+    setRecapDemoState("recording");
+    recapTimerRef.current = window.setTimeout(() => {
+      recapTimerRef.current = null;
+      setRecapDemoState("resolved");
+    }, 900);
+  }
+
+  useEffect(() => {
+    if (!elderPreviewMember) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setElderPreviewMember(null);
+        setElderPreviewHint(null);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [elderPreviewMember]);
 
   useEffect(() => {
     let cancelled = false;
@@ -126,6 +163,10 @@ export function LandingWorkspace() {
   useEffect(() => {
     const cache = previewBlobCacheRef.current;
     return () => {
+      if (recapTimerRef.current !== null) {
+        window.clearTimeout(recapTimerRef.current);
+        recapTimerRef.current = null;
+      }
       previewAudioRef.current?.pause();
       previewAudioRef.current = null;
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
@@ -430,6 +471,7 @@ export function LandingWorkspace() {
           <span className="hidden rounded-full border border-[#E6E2DA] bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#6B6862] sm:inline-block">
             11 Indian languages
           </span>
+          <NetworkBadge compact />
         </div>
 
         <div className="flex items-center gap-4">
@@ -547,8 +589,21 @@ export function LandingWorkspace() {
                 <span className="text-sm font-semibold text-[#141413]">
                   Call Nani today
                 </span>
-                <span className="rounded-full border border-[#CBE2D1] bg-[#F3FAF5] px-2 py-0.5 text-[11px] font-semibold text-[#1E6B43]">
-                  84% priority
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold transition-colors ${
+                    recapDemoState === "resolved"
+                      ? "border-[#CBE2D1] bg-[#E7F4EC] text-[#1E6B43]"
+                      : "border-[#CBE2D1] bg-[#F3FAF5] text-[#1E6B43]"
+                  }`}
+                >
+                  {recapDemoState === "resolved" ? (
+                    <>
+                      <CheckIcon className="h-3 w-3" />
+                      <span>Resolved · 0%</span>
+                    </>
+                  ) : (
+                    <span>84% priority</span>
+                  )}
                 </span>
               </div>
             </div>
@@ -646,15 +701,26 @@ export function LandingWorkspace() {
               </button>
             </div>
 
-            {previewPlaying && (
-              <div className="space-y-1">
-                <div className="h-1 w-full overflow-hidden rounded-full bg-[#E6E2DA]">
-                  <div
-                    className={`h-full rounded-full transition-[width] duration-150 ${
-                      previewPlaying === "translated" ? "bg-[#1E6B43]" : "bg-[#C84B24]"
-                    }`}
-                    style={{ width: `${Math.max(8, previewProgress)}%` }}
+            {(previewPlaying === "original" ||
+              previewPlaying === "translated") && (
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-2.5">
+                  <WaveformBars
+                    tone={
+                      previewPlaying === "translated" ? "sage" : "terracotta"
+                    }
+                    bars={5}
                   />
+                  <div className="h-1 flex-1 overflow-hidden rounded-full bg-[#E6E2DA]">
+                    <div
+                      className={`h-full rounded-full transition-[width] duration-150 ${
+                        previewPlaying === "translated"
+                          ? "bg-[#1E6B43]"
+                          : "bg-[#C84B24]"
+                      }`}
+                      style={{ width: `${Math.max(8, previewProgress)}%` }}
+                    />
+                  </div>
                 </div>
                 {previewEngineLabel && (
                   <p className="text-[10px] text-[#6B6862]">{previewEngineLabel}</p>
@@ -685,11 +751,54 @@ export function LandingWorkspace() {
             ))}
           </ol>
 
-          <div className="mt-4 flex items-center justify-between border-t border-[#F0EDE6] pt-3.5 text-[11px] text-[#9C978E]">
-            <span className="inline-flex items-center gap-1.5 text-[#1E6B43]">
-              <PhoneIcon className="h-3.5 w-3.5" />
-              One tap calls · Post-call recap updates threads
-            </span>
+          <div className="mt-4 space-y-2 border-t border-[#F0EDE6] pt-3.5 text-[11px]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-[#1E6B43]">
+                <PhoneIcon className="h-3.5 w-3.5" />
+                One tap calls · Post-call recap updates threads
+              </span>
+              {recapDemoState === "idle" && (
+                <button
+                  type="button"
+                  onClick={handleRunRecapDemo}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E6E2DA] bg-[#FAF9F6] px-2.5 py-1 text-[11px] font-medium text-[#141413] transition-colors hover:border-[#C84B24]"
+                >
+                  <MicIcon className="h-3 w-3 text-[#C84B24]" />
+                  <span>Speak 10s recap</span>
+                </button>
+              )}
+            </div>
+
+            {recapDemoState === "recording" && (
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-[#F0D6C9] bg-[#FDF8F5] px-3 py-2 text-[#C84B24]">
+                <div className="flex items-center gap-2">
+                  <WaveformBars tone="terracotta" bars={5} />
+                  <span className="font-medium">
+                    Listening to 10s recap · Closing resolved threads…
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {recapDemoState === "resolved" && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#CBE2D1] bg-[#F3FAF5] px-3 py-2 text-[#14281D]">
+                <div className="space-y-0.5">
+                  <p className="font-semibold text-[#1E6B43]">
+                    Post-call recap · Priority dropped 84% → Resolved (0%)
+                  </p>
+                  <p className="text-[11px] text-[#3F624D]">
+                    &ldquo;Spoke with Nani; couriered BP tablets and confirmed Sunday chai.&rdquo;
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setRecapDemoState("idle")}
+                  className="rounded-full border border-[#CBE2D1] bg-white px-2.5 py-1 text-[10px] font-semibold text-[#1E6B43] hover:bg-[#E7F4EC]"
+                >
+                  Reset
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </section>
@@ -873,12 +982,15 @@ export function LandingWorkspace() {
                   </div>
 
                   {isDocPlaying && (
-                    <div className="space-y-1">
-                      <div className="h-1 w-full overflow-hidden rounded-full bg-[#E6E2DA]">
-                        <div
-                          className="h-full rounded-full bg-[#1E6B43] transition-[width] duration-150"
-                          style={{ width: `${Math.max(8, previewProgress)}%` }}
-                        />
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-2.5">
+                        <WaveformBars tone="sage" bars={5} />
+                        <div className="h-1 flex-1 overflow-hidden rounded-full bg-[#E6E2DA]">
+                          <div
+                            className="h-full rounded-full bg-[#1E6B43] transition-[width] duration-150"
+                            style={{ width: `${Math.max(8, previewProgress)}%` }}
+                          />
+                        </div>
                       </div>
                       {previewEngineLabel && (
                         <p className="text-[10px] text-[#6B6862]">
@@ -1103,12 +1215,32 @@ export function LandingWorkspace() {
       {/* Created Courtyard Links */}
       {createdResult && (
         <section className="rounded-2xl border border-[#CBE2D1] bg-[#F3FAF5] p-6">
-          <h2 className="text-base font-semibold text-[#14281D]">
-            {createdResult.courtyard.name} is ready
-          </h2>
-          <p className="mt-1 text-xs text-[#3F624D]">
-            Bookmark Coordinator Home and share each member&rsquo;s private link via WhatsApp or copy.
-          </p>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold text-[#14281D]">
+                {createdResult.courtyard.name} is ready
+              </h2>
+              <p className="mt-1 text-xs text-[#3F624D]">
+                Bookmark Coordinator Home and share each member&rsquo;s private link via WhatsApp or copy.
+              </p>
+            </div>
+            {createdResult.members.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const elder =
+                    createdResult.members.find((m) => m.role === "elder") ??
+                    createdResult.members[0];
+                  setElderPreviewHint(null);
+                  setElderPreviewMember(elder);
+                }}
+                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#141413] bg-[#141413] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#2B2B29]"
+              >
+                <VolumeIcon className="h-3.5 w-3.5" />
+                <span>Preview Elder View</span>
+              </button>
+            )}
+          </div>
 
           <div className="mt-4 divide-y divide-[#CBE2D1] rounded-xl border border-[#CBE2D1] bg-white px-4">
             <div className="flex flex-wrap items-center justify-between gap-2 py-3">
@@ -1161,6 +1293,18 @@ export function LandingWorkspace() {
                     </span>
                   </span>
                   <div className="flex flex-wrap items-center gap-2">
+                    {m.role === "elder" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setElderPreviewHint(null);
+                          setElderPreviewMember(m);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#F0D6C9] bg-[#FDF8F5] px-2.5 py-1 text-xs font-medium text-[#C84B24] hover:bg-[#FAEEE7]"
+                      >
+                        Preview
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => void handleCopyPath(m.id, path)}
@@ -1348,6 +1492,138 @@ export function LandingWorkspace() {
         </span>
         <span>Server-side keys only · One-click courtyard deletion</span>
       </footer>
+
+      {/* One-Tap Elder Two-Button Preview Modal */}
+      {elderPreviewMember && (() => {
+        const previewUi = getUiStrings(
+          elderPreviewMember.language_code ?? "hi-IN"
+        );
+        const livePath =
+          elderPreviewMember.role === "elder"
+            ? `/e/${elderPreviewMember.access_token}`
+            : elderPreviewMember.role === "coordinator"
+              ? `/c/${elderPreviewMember.access_token}`
+              : `/m/${elderPreviewMember.access_token}`;
+
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Elder View Preview"
+            onClick={() => {
+              setElderPreviewMember(null);
+              setElderPreviewHint(null);
+            }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#141413]/45 p-4 backdrop-blur-[2px]"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-sm rounded-3xl border border-[#E6E2DA] bg-[#FAF9F6] p-5 shadow-2xl"
+            >
+              <div className="flex items-center justify-between border-b border-[#E6E2DA] pb-3">
+                <div>
+                  <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#C84B24]">
+                    Elder view preview
+                  </p>
+                  <p className="text-xs font-medium text-[#141413]">
+                    {elderPreviewMember.name} ·{" "}
+                    {getLanguageDisplayName(
+                      elderPreviewMember.language_code ?? "hi-IN"
+                    )}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setElderPreviewMember(null);
+                    setElderPreviewHint(null);
+                  }}
+                  aria-label="Close Elder preview"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#E6E2DA] bg-white text-sm font-medium text-[#6B6862] hover:text-[#141413]"
+                >
+                  ×
+                </button>
+              </div>
+
+              <div className="mt-4 space-y-3 rounded-2xl border border-[#E6E2DA] bg-white p-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-lg font-bold tracking-tight text-[#141413]">
+                    {previewUi.appName}
+                  </span>
+                  <span className="rounded-full border border-[#E6E2DA] bg-[#FAF9F6] px-2 py-0.5 text-[10px] font-medium text-[#6B6862]">
+                    {elderPreviewMember.relation}
+                  </span>
+                </div>
+                <p className="text-xs font-medium text-[#6B6862]">
+                  {previewUi.elderSubtitle}
+                </p>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setElderPreviewHint(
+                      "Orange button starts one-tap 30s voice recording with live waveform."
+                    )
+                  }
+                  className="flex min-h-20 w-full flex-col items-center justify-center gap-1.5 rounded-2xl bg-[#C84B24] px-4 py-4 text-center text-white shadow-sm transition-colors hover:bg-[#B2411D]"
+                >
+                  <MicIcon className="h-6 w-6" />
+                  <span className="text-base font-bold leading-snug">
+                    {previewUi.recordButton}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setElderPreviewHint(
+                      "Green button plays family notes aloud in the elder's chosen language."
+                    )
+                  }
+                  className="flex min-h-20 w-full flex-col items-center justify-center gap-1.5 rounded-2xl bg-[#1E6B43] px-4 py-4 text-center text-white shadow-sm transition-colors hover:bg-[#175535]"
+                >
+                  <VolumeIcon className="h-6 w-6" />
+                  <span className="text-base font-bold leading-snug">
+                    {previewUi.playLatestButton}
+                  </span>
+                </button>
+
+                <div className="rounded-xl border border-[#E6E2DA] bg-[#FAF9F6] px-3 py-2 text-center text-xs font-semibold text-[#141413]">
+                  {previewUi.readPaperButton}
+                </div>
+
+                {elderPreviewHint && (
+                  <p className="rounded-lg border border-[#CBE2D1] bg-[#F3FAF5] px-3 py-2 text-[11px] font-medium text-[#1E6B43]">
+                    {elderPreviewHint}
+                  </p>
+                )}
+              </div>
+
+              <div className="mt-4 flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setElderPreviewMember(null);
+                    setElderPreviewHint(null);
+                  }}
+                  className="h-9 rounded-xl border border-[#E6E2DA] bg-white px-3.5 text-xs font-semibold text-[#141413] hover:bg-[#F2EFE9]"
+                >
+                  Close preview
+                </button>
+                {elderPreviewMember.access_token && (
+                  <Link
+                    href={livePath}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#C84B24] px-4 text-xs font-semibold text-white hover:bg-[#B2411D]"
+                  >
+                    <span>Open live Elder screen</span>
+                    <ArrowRightIcon className="h-3.5 w-3.5" />
+                  </Link>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

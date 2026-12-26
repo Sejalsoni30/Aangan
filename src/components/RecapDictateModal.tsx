@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, useState } from "react";
 import { MicIcon, StopIcon } from "@/components/Icons";
+import { WaveformBars } from "@/components/WaveformBars";
 import { extensionForMime, pickSupportedRecorderMime } from "@/components/VoiceRecorder";
 import type { CallPriorityCard } from "@/lib/types";
 
@@ -116,7 +117,7 @@ export function RecapDictateModal({
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6B6862]">
-              Post-call recap · Dictate
+              Post-call recap
             </p>
             <h2 className="mt-1 text-lg font-semibold text-[#141413]">
               {card.member.name}
@@ -132,8 +133,15 @@ export function RecapDictateModal({
         </div>
 
         <p className="mt-2 text-xs leading-relaxed text-[#6B6862]">
-          Speak a 10–20s recap after your call. Sarvam Dictate turns it into clean text and updates open threads.
+          Speak a 10–20s recap after your call. Aangan cleans it into text and automatically updates open threads.
         </p>
+
+        {status === "recording" && (
+          <div className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-[#F0EDE6] bg-[#FAF9F6] py-2 text-xs font-medium text-[#B91C1C]">
+            <WaveformBars tone="terracotta" bars={8} />
+            <span>Listening to recap…</span>
+          </div>
+        )}
 
         <div className="mt-5 space-y-3">
           <button
