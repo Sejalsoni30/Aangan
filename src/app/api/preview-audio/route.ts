@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { mapAiError, synthesizeSpeech } from "@/lib/ai/service";
 import { SUPPORTED_LANGUAGE_CODES } from "@/lib/languages";
 import {
+  PREVIEW_DOCUMENTS,
   PREVIEW_ORIGINAL_LANGUAGE,
   PREVIEW_ORIGINAL_TEXT,
   PREVIEW_SAMPLES,
@@ -13,7 +14,20 @@ interface CachedPreviewAudio {
   contentType: string;
 }
 
-// Bounded in-memory cache (at most 12 fixed landing preview clips)
+type PreviewKind =
+  | "original"
+  | "translated"
+  | "doc-prescription"
+  | "doc-bill";
+
+function parsePreviewKind(raw: string | null): PreviewKind {
+  if (raw === "original") return "original";
+  if (raw === "doc-prescription") return "doc-prescription";
+  if (raw === "doc-bill") return "doc-bill";
+  return "translated";
+}
+
+// Bounded in-memory cache for fixed curated landing previews
 const previewAudioCache = new Map<string, CachedPreviewAudio>();
 
 export async function GET(request: Request) {
@@ -21,7 +35,7 @@ export async function GET(request: Request) {
 
   try {
     const url = new URL(request.url);
-    const kind = url.searchParams.get("kind") === "original" ? "original" : "translated";
+    const kind = parsePreviewKind(url.searchParams.get("kind"));
     const requestedLang = url.searchParams.get("lang")?.trim() || "en-IN";
     const targetLang =
       kind === "original"
@@ -43,7 +57,7 @@ export async function GET(request: Request) {
     }
 
     const clientIp = getClientIp(request);
-    const limit = checkRateLimit(`preview-tts:${clientIp}`, 30, 10 * 60 * 1000);
+    const limit = checkRateLimit(`preview-tts:${clientIp}`, 40, 10 * 60 * 1000);
     if (!limit.allowed) {
       return Response.json(
         { error: "Too many preview requests. Please wait a minute." },
@@ -51,20 +65,29 @@ export async function GET(request: Request) {
       );
     }
 
-    const sampleText =
-      kind === "original"
-        ? PREVIEW_ORIGINAL_TEXT
-        : (PREVIEW_SAMPLES[targetLang]?.translatedNote ??
-            PREVIEW_SAMPLES["en-IN"].translatedNote);
+    let sampleText = PREVIEW_ORIGINAL_TEXT;
+    if (kind === "translated") {
+      sampleText =
+        PREVIEW_SAMPLES[targetLang]?.translatedNote ??
+        PREVIEW_SAMPLES["en-IN"].translatedNote;
+    } else if (kind === "doc-prescription") {
+      sampleText =
+        PREVIEW_DOCUMENTS.prescription.summaries[targetLang] ??
+        PREVIEW_DOCUMENTS.prescription.summaries["en-IN"];
+    } else if (kind === "doc-bill") {
+      sampleText =
+        PREVIEW_DOCUMENTS.bill.summaries[targetLang] ??
+        PREVIEW_DOCUMENTS.bill.summaries["en-IN"];
+    }
 
     const tts = await synthesizeSpeech({
       text: sampleText,
       languageCode: targetLang,
       speakerGender: "Female",
-      pace: kind === "original" ? 0.92 : 1.0,
+      pace: kind === "translated" ? 1.0 : 0.92,
     });
 
-    if (previewAudioCache.size < 16) {
+    if (previewAudioCache.size < 40) {
       previewAudioCache.set(cacheKey, {
         audioBuffer: tts.audioBuffer,
         contentType: tts.contentType,

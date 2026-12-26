@@ -17,6 +17,7 @@ import {
 import {
   DEMO_CALL_BRIEFS,
   DEMO_COURTYARD_NAME,
+  DEMO_DOCUMENT,
   DEMO_MEMBERS,
   DEMO_NOTES,
 } from "@/lib/demo/seed-data";
@@ -939,6 +940,22 @@ export async function createIsolatedDemoCourtyard(demoSessionId: string) {
         { onConflict: "courtyard_id,target_member_id,viewer_language" }
       );
     }
+  }
+
+  // Seed one synthetic scanned prescription so Demo Scan tab shows instant readback
+  const docOwner = memberByKey.get(DEMO_DOCUMENT.memberKey);
+  if (docOwner) {
+    await db.from("documents").insert({
+      courtyard_id: courtyard.id,
+      member_id: docOwner.id,
+      sarvam_job_id: "demo-opd-slip",
+      storage_path: null,
+      language_code: DEMO_DOCUMENT.language_code,
+      status: "completed",
+      extracted_json: DEMO_DOCUMENT.extracted_json,
+      readback_text: DEMO_DOCUMENT.readback_text,
+      readback_audio_path: DEMO_DOCUMENT.readback_audio_path,
+    });
   }
 
   return {

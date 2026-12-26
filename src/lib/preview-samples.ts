@@ -9,6 +9,20 @@ export interface PreviewSampleContent {
   questions: [string, string, string];
 }
 
+export type PreviewDocKind = "prescription" | "bill";
+
+export interface PreviewDocumentSample {
+  kind: PreviewDocKind;
+  tabLabel: string;
+  paperHeader: string;
+  paperSubheader: string;
+  rawMessyLines: string[];
+  stampText: string;
+  chips: string[];
+  threadHint: string;
+  summaries: Record<string, string>;
+}
+
 export const PREVIEW_SAMPLES: Record<string, PreviewSampleContent> = {
   "en-IN": {
     translatedNote:
@@ -91,7 +105,7 @@ export const PREVIEW_SAMPLES: Record<string, PreviewSampleContent> = {
   },
   "ml-IN": {
     translatedNote:
-      "ചൊവ്വാഴ്ച മുതൽ മുട്ടിൽ ചെറിയ വേദനയുണ്ട്; നാളെ രാവിലെ 10:30-ന് ഡോ. മേത്തയെ കാണാനുണ്ട്.",
+      "ചൊവ്വാഴ്ച മുതൽ മുട്ടിൽ ചെറിയ വേദനയുണ്ട്; നാಳೆ രാവിലെ 10:30-ന് ഡോ. മേത്തയെ കാണാനുണ്ട്.",
     why: "ആരോഗ്യ വിവരം · നാളെ രാവിലെ ക്ലിനിക് സന്ദർശനം നിശ്ചയിച്ചിട്ടുണ്ട്.",
     questions: [
       "ഇന്ന് മുട്ടുവേദനയ്ക്ക് കുറവുണ്ടോ?",
@@ -118,5 +132,86 @@ export const PREVIEW_SAMPLES: Record<string, PreviewSampleContent> = {
       "କାଲି ୧୦:୩୦ରେ କ୍ଲିନିକ୍ ଯିବାକୁ ସାହାଯ୍ୟ ଦରକାର କି?",
       "ସକାଳ ଔଷଧ ସବୁ ଠିକ୍ ଭାବରେ ଅଛି ତ?",
     ],
+  },
+};
+
+export const PREVIEW_DOCUMENTS: Record<PreviewDocKind, PreviewDocumentSample> = {
+  prescription: {
+    kind: "prescription",
+    tabLabel: "Messy Prescription",
+    paperHeader: "CITY CARE OPD SLIP · DR. MEHTA",
+    paperSubheader: "Pt: Lata D. · Reg #OPD-4418 · Date: 23 Dec",
+    rawMessyLines: [
+      "Rx",
+      "1) Tab Telma-40 mg   1 — 0 — 0 (AM)   [3 tabs rem]",
+      "2) Tab Ecosprin 75   0 — 0 — 1 p/c",
+      "Adv: BP chart + Rev OPD after 5 days",
+    ],
+    stampText: "OPD VERIFIED",
+    chips: ["Prescription", "3 days left", "Re-visit in 5 days"],
+    threadHint: "Creates family thread: Refill Telma 40 mg in 3 days (Health · 88%)",
+    summaries: {
+      "en-IN":
+        "Blood pressure tablets finish in 3 days; re-checkup in 5 days. Please confirm with a doctor or family.",
+      "hi-IN":
+        "ब्लड प्रेशर की गोली 3 दिन में खत्म हो रही है; 5 दिन बाद दोबारा जाँच है। कृपया डॉक्टर या परिवार से पुष्टि करें।",
+      "ta-IN":
+        "இரத்த அழுத்த மாத்திரை 3 நாட்களில் முடிவடைகிறது; 5 நாட்களில் மறுபரிசோதனை. மருத்துவர் அல்லது குடும்பத்துடன் உறுதிப்படுத்தவும்.",
+      "bn-IN":
+        "রক্তচাপের ওষুধ ৩ দিনে শেষ হচ্ছে; ৫ দিন পর পুনরায় চেকআপ। অনুগ্রহ করে ডাক্তার বা পরিবারের সাথে নিশ্চিত করুন।",
+      "mr-IN":
+        "रक्तदाबाची गोळी ३ दिवसांत संपत आहे; ५ दिवसांनी पुन्हा तपासणी आहे. कृपया डॉक्टर किंवा कुटुंबाशी खात्री करा.",
+      "gu-IN":
+        "બ્લડ પ્રેશરની ગોળીઓ ૩ દિવસમાં પૂરી થાય છે; ૫ દિવસ પછી ફરી તપાસ છે. કૃપા કરીને ડૉક્ટર અથવા પરિવાર સાથે ખાતરી કરો.",
+      "te-IN":
+        "రక్తపోటు మాత్రలు 3 రోజుల్లో అయిపోతాయి; 5 రోజుల్లో మళ్లీ పరీక్ష ఉంది. దయచేసి డాక్టర్ లేదా కుటుంబంతో నిర్ధారించుకోండి.",
+      "kn-IN":
+        "ರಕ್ತದೊತ್ತಡದ ಮಾತ್ರೆಗಳು 3 ದಿನಗಳಲ್ಲಿ ಮುಗಿಯುತ್ತವೆ; 5 ದಿನಗಳಲ್ಲಿ ಮರುಪರಿಶೀಲನೆ ಇದೆ. ದಯವಿಟ್ಟು ವೈದ್ಯರು ಅಥವಾ ಕುಟುಂಬದವರೊಂದಿಗೆ ಖಚಿತಪಡಿಸಿಕೊಳ್ಳಿ.",
+      "ml-IN":
+        "രക്തസമ്മർദ്ദത്തിനുള്ള ഗുളികകൾ 3 ദിവസത്തിനുള്ളിൽ തീരും; 5 ദിവസത്തിന് ശേഷം വീണ്ടും പരിശോധന. ദയവായി ഡോക്ടറുമായോ കുടുംബവുമായോ ഉറപ്പിക്കുക.",
+      "pa-IN":
+        "ਬਲੱਡ ਪ੍ਰੈਸ਼ਰ ਦੀਆਂ ਗੋਲੀਆਂ 3 ਦਿਨਾਂ ਵਿੱਚ ਖਤਮ ਹੋ ਰਹੀਆਂ ਹਨ; 5 ਦਿਨਾਂ ਬਾਅਦ ਮੁੜ ਜਾਂਚ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ ਡਾਕਟਰ ਜਾਂ ਪਰਿવાર ਨਾਲ ਪੁਸ਼ਟੀ ਕਰੋ।",
+      "od-IN":
+        "ରକ୍ତଚାପ ବଟିକା ୩ ଦିନରେ ସରୁଛି; ୫ ଦିନ ପରେ ପୁନଃ ପରୀକ୍ଷା ଅଛି। ଦୟାକରି ଡାକ୍ତର କିମ୍ବା ପରିବାର ସହ ନିଶ୍ଚିତ କରନ୍ତୁ।",
+    },
+  },
+  bill: {
+    kind: "bill",
+    tabLabel: "Electricity Bill",
+    paperHeader: "MAHA ELECTRICITY DISTRIBUTION CO.",
+    paperSubheader: "Consumer #482-1904-11 · Cycle: Dec",
+    rawMessyLines: [
+      "Prev Rdg: 14,820   Curr Rdg: 15,012   Units: 192",
+      "Energy Chg: 1,180.00  Fix: 110.00  Tax: 130.00",
+      "NET PAYABLE: Rs. 1,420.00  DUE: FRIDAY",
+      "After due dt surcharge: Rs. 85.00",
+    ],
+    stampText: "DUE FRIDAY",
+    chips: ["Electricity Bill", "₹1,420", "Due Friday"],
+    threadHint: "Creates family thread: Pay electricity bill ₹1,420 before Friday (Request · 81%)",
+    summaries: {
+      "en-IN":
+        "Electricity bill of ₹1,420 is due Friday to avoid an ₹85 late fee. Please confirm with family.",
+      "hi-IN":
+        "₹1,420 का बिजली बिल शुक्रवार तक भरना है, वरना ₹85 जुर्माना लगेगा। कृपया परिवार से पुष्टि करें।",
+      "ta-IN":
+        "₹85 அபராதம் தவிர்க்க ₹1,420 மின்சாரக் கட்டணம் வெள்ளிக்கிழமைக்குள் செலுத்த வேண்டும். குடும்பத்துடன் உறுதிப்படுத்தவும்.",
+      "bn-IN":
+        "₹৮৫ বিলম্ব ফি এড়াতে ₹১,৪২০ বিদ্যুৎ বিল শুক্রবারের মধ্যে জমা দিতে হবে। পরিবারের সাথে নিশ্চিত করুন।",
+      "mr-IN":
+        "₹८५ विलंब शुल्क टाळण्यासाठी ₹१,४२० चे वीज बिल शुक्रवारी भरायचे आहे. कृपया कुटुंबाशी खात्री करा.",
+      "gu-IN":
+        "₹85 દંડ ટાળવા ₹1,420 નું વીજળી બિલ શુક્રવાર સુધીમાં ભરવાનું છે. પરિવાર સાથે ખાતરી કરો.",
+      "te-IN":
+        "₹85 ఆలస్య రుసుము తప్పించుకోవడానికి ₹1,420 కరెంట్ బిల్లు శుక్రవారం కట్టాలి. కుటుంబంతో నిర్ధారించుకోండి.",
+      "kn-IN":
+        "₹85 ದಂಡ ತಪ್ಪಿಸಲು ₹1,420 ವಿದ್ಯುತ್ ಬಿಲ್ ಶುಕ್ರವಾರ ಪಾವತಿಸಬೇಕು. ಕುಟುಂಬದವರೊಂದಿಗೆ ಖಚಿತಪಡಿಸಿಕೊಳ್ಳಿ.",
+      "ml-IN":
+        "₹85 പിഴ ഒഴിവാക്കാൻ ₹1,420 കറന്റ് ബിൽ വെള്ളിയാഴ്ചയ്ക്കകം അടയ്ക്കണം. കുടുംബവുമായി ഉറപ്പിക്കുക.",
+      "pa-IN":
+        "₹85 ਜੁਰਮਾਨੇ ਤੋਂ ਬਚਣ ਲਈ ₹1,420 ਦਾ ਬਿਜਲੀ ਬਿੱਲ ਸ਼ੁੱਕਰਵਾਰ ਤੱਕ ਭਰਨਾ ਹੈ। ਪਰਿવાર ਨਾਲ ਪੁਸ਼ਟੀ ਕਰੋ।",
+      "od-IN":
+        "₹୮୫ ବିଳମ୍ବ ଦେୟ ଏଡାଇବାକୁ ₹୧,୪୨୦ ବିଜୁଳି ବିଲ୍ ଶୁକ୍ରବାର ସୁଦ୍ଧା ଦେବାକୁ ହେବ। ପରିବାର ସହ ନିଶ୍ଚିତ କରନ୍ତୁ।",
+    },
   },
 };

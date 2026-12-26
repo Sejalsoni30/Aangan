@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRightIcon,
+  CameraIcon,
   CheckIcon,
   CopyIcon,
   PauseIcon,
@@ -15,11 +16,19 @@ import {
 import { SaarasTestBench } from "@/components/SaarasTestBench";
 import { AANGAN_LANGUAGES, getLanguageDisplayName } from "@/lib/languages";
 import {
+  PREVIEW_DOCUMENTS,
   PREVIEW_ORIGINAL_LANGUAGE,
   PREVIEW_ORIGINAL_TEXT,
   PREVIEW_SAMPLES,
+  type PreviewDocKind,
 } from "@/lib/preview-samples";
 import type { MemberRole, SpeakerGender } from "@/lib/types";
+
+type PreviewPlaybackKind =
+  | "original"
+  | "translated"
+  | "doc-prescription"
+  | "doc-bill";
 
 interface DraftMember {
   name: string;
@@ -53,8 +62,13 @@ export function LandingWorkspace() {
   const router = useRouter();
   const [health, setHealth] = useState<HealthStatus | null>(null);
   const [previewLang, setPreviewLang] = useState("en-IN");
-  const [previewPlaying, setPreviewPlaying] = useState<"original" | "translated" | null>(null);
-  const [previewLoading, setPreviewLoading] = useState<"original" | "translated" | null>(null);
+  const [previewDocKind, setPreviewDocKind] = useState<PreviewDocKind>("prescription");
+  const [revealedDocs, setRevealedDocs] = useState<Record<PreviewDocKind, boolean>>({
+    prescription: false,
+    bill: false,
+  });
+  const [previewPlaying, setPreviewPlaying] = useState<PreviewPlaybackKind | null>(null);
+  const [previewLoading, setPreviewLoading] = useState<PreviewPlaybackKind | null>(null);
   const [previewProgress, setPreviewProgress] = useState(0);
   const [previewEngineLabel, setPreviewEngineLabel] = useState<string | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
@@ -135,7 +149,7 @@ export function LandingWorkspace() {
   };
 
   const playWithSpeechFallback = (
-    kind: "original" | "translated",
+    kind: PreviewPlaybackKind,
     text: string,
     langCode: string,
     reason?: string
@@ -152,7 +166,7 @@ export function LandingWorkspace() {
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(text);
     utter.lang = langCode;
-    utter.rate = kind === "original" ? 0.92 : 0.98;
+    utter.rate = kind === "translated" ? 0.98 : 0.92;
     const voices = window.speechSynthesis.getVoices();
     const shortCode = langCode.split("-")[0]?.toLowerCase();
     const matchingVoice =
@@ -177,18 +191,47 @@ export function LandingWorkspace() {
     window.speechSynthesis.speak(utter);
   };
 
-  const handleTogglePreviewAudio = async (kind: "original" | "translated") => {
+  const resolvePreviewAudioSpec = (kind: PreviewPlaybackKind): {
+    targetLang: string;
+    text: string;
+  } => {
+    if (kind === "original") {
+      return {
+        targetLang: PREVIEW_ORIGINAL_LANGUAGE,
+        text: PREVIEW_ORIGINAL_TEXT,
+      };
+    }
+    if (kind === "doc-prescription") {
+      return {
+        targetLang: previewLang,
+        text:
+          PREVIEW_DOCUMENTS.prescription.summaries[previewLang] ??
+          PREVIEW_DOCUMENTS.prescription.summaries["en-IN"],
+      };
+    }
+    if (kind === "doc-bill") {
+      return {
+        targetLang: previewLang,
+        text:
+          PREVIEW_DOCUMENTS.bill.summaries[previewLang] ??
+          PREVIEW_DOCUMENTS.bill.summaries["en-IN"],
+      };
+    }
+    return {
+      targetLang: previewLang,
+      text:
+        PREVIEW_SAMPLES[previewLang]?.translatedNote ??
+        PREVIEW_SAMPLES["en-IN"].translatedNote,
+    };
+  };
+
+  const handleTogglePreviewAudio = async (kind: PreviewPlaybackKind) => {
     const wasSame = previewPlaying === kind;
     stopPreviewPlayback();
     setPreviewError(null);
     if (wasSame) return;
 
-    const targetLang = kind === "original" ? PREVIEW_ORIGINAL_LANGUAGE : previewLang;
-    const text =
-      kind === "original"
-        ? PREVIEW_ORIGINAL_TEXT
-        : (PREVIEW_SAMPLES[targetLang]?.translatedNote ??
-            PREVIEW_SAMPLES["en-IN"].translatedNote);
+    const { targetLang, text } = resolvePreviewAudioSpec(kind);
     const cacheKey = `${kind}:${targetLang}`;
 
     try {
@@ -647,6 +690,208 @@ export function LandingWorkspace() {
           </div>
         </div>
       </section>
+
+      {/* Interactive Before -> After Prescription & Bill Scanner Showcase */}
+      {(() => {
+        const docSample = PREVIEW_DOCUMENTS[previewDocKind];
+        const docPlaybackKind: PreviewPlaybackKind =
+          previewDocKind === "prescription" ? "doc-prescription" : "doc-bill";
+        const isDocRevealed = revealedDocs[previewDocKind];
+        const isDocPlaying = previewPlaying === docPlaybackKind;
+        const isDocLoading = previewLoading === docPlaybackKind;
+        const summaryText =
+          docSample.summaries[previewLang] ?? docSample.summaries["en-IN"];
+
+        const triggerScanAndPlay = () => {
+          setRevealedDocs((prev) => ({ ...prev, [previewDocKind]: true }));
+          void handleTogglePreviewAudio(docPlaybackKind);
+        };
+
+        return (
+          <section className="rounded-2xl border border-[#E6E2DA] bg-white p-5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F0EDE6] pb-4">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#9C978E]">
+                  Before → After · Elder Paper Scan
+                </p>
+                <h2 className="mt-1 text-base font-semibold text-[#141413]">
+                  Tap a messy prescription or bill to hear what it actually says
+                </h2>
+              </div>
+
+              <div className="flex gap-1.5 rounded-xl bg-[#FAF9F6] p-1 border border-[#E6E2DA]">
+                {(["prescription", "bill"] as PreviewDocKind[]).map((k) => {
+                  const active = previewDocKind === k;
+                  return (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => {
+                        stopPreviewPlayback();
+                        setPreviewError(null);
+                        setPreviewDocKind(k);
+                      }}
+                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                        active
+                          ? "bg-[#141413] text-white"
+                          : "text-[#6B6862] hover:text-[#141413]"
+                      }`}
+                    >
+                      {PREVIEW_DOCUMENTS[k].tabLabel}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="mt-5 grid items-stretch gap-5 md:grid-cols-2">
+              {/* BEFORE: Tappable Slightly Blurry Paper Slip */}
+              <button
+                type="button"
+                onClick={triggerScanAndPlay}
+                className="group relative flex flex-col justify-between overflow-hidden rounded-xl border border-dashed border-[#D6D0C4] bg-[#FDFBF6] p-4 text-left transition-all hover:border-[#C84B24]"
+              >
+                <div className="flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-wider text-[#9C978E]">
+                  <span>Before · Elder&rsquo;s Photo</span>
+                  <span className="rounded border border-[#E6E2DA] bg-white px-1.5 py-0.5 font-mono text-[10px] text-[#6B6862]">
+                    {docSample.stampText}
+                  </span>
+                </div>
+
+                <div
+                  className={`mt-3 rounded-lg border border-[#EAE4D8] bg-white p-3.5 font-mono text-[11px] leading-relaxed text-[#4E4A44] shadow-2xs transition-all duration-300 ${
+                    isDocRevealed
+                      ? "blur-0 opacity-100"
+                      : "blur-[1.3px] opacity-85 group-hover:blur-[0.6px]"
+                  }`}
+                >
+                  <p className="border-b border-[#F0EDE6] pb-1.5 font-bold tracking-wide text-[#2A2825]">
+                    {docSample.paperHeader}
+                  </p>
+                  <p className="mt-1 text-[10px] text-[#7D776E]">
+                    {docSample.paperSubheader}
+                  </p>
+                  <div className="mt-2 space-y-1 text-[11px]">
+                    {docSample.rawMessyLines.map((line, i) => (
+                      <p key={i}>{line}</p>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="mt-3 flex items-center justify-between text-xs font-semibold text-[#C84B24]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <CameraIcon className="h-3.5 w-3.5" />
+                    {isDocRevealed
+                      ? "Tap to replay summary"
+                      : "Tap photo to scan & read aloud →"}
+                  </span>
+                </div>
+              </button>
+
+              {/* AFTER: Plain-Language Summary + Spoken Readback */}
+              <div className="flex flex-col justify-between rounded-xl border border-[#EAE5DC] bg-[#FAF9F6] p-4">
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#1E6B43]">
+                      After · {getLanguageDisplayName(previewLang)} Summary
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {docSample.chips.map((chip) => (
+                        <span
+                          key={chip}
+                          className="rounded-full border border-[#E6E2DA] bg-white px-2 py-0.5 text-[10px] font-medium text-[#6B6862]"
+                        >
+                          {chip}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  {isDocRevealed ? (
+                    <p className="mt-3 text-sm font-medium leading-relaxed text-[#141413]">
+                      {summaryText}
+                    </p>
+                  ) : (
+                    <div className="mt-3 space-y-2">
+                      <p className="text-sm leading-relaxed text-[#6B6862]">
+                        Tap the blurry {previewDocKind} photo on the left—or press{" "}
+                        <strong className="font-semibold text-[#141413]">
+                          Scan &amp; Read Aloud
+                        </strong>{" "}
+                        below—to extract exact dates &amp; amounts and hear it spoken in{" "}
+                        {getLanguageDisplayName(previewLang)}.
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                <div className="mt-4 space-y-2.5 border-t border-[#E6E2DA] pt-3.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={triggerScanAndPlay}
+                      disabled={isDocLoading}
+                      className={`inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold text-white transition-colors disabled:opacity-60 ${
+                        isDocPlaying
+                          ? "bg-[#141413] hover:bg-[#2B2B29]"
+                          : "bg-[#1E6B43] hover:bg-[#175434]"
+                      }`}
+                    >
+                      {isDocPlaying ? (
+                        <PauseIcon className="h-3.5 w-3.5" />
+                      ) : (
+                        <PlayIcon className="h-3.5 w-3.5" />
+                      )}
+                      <span>
+                        {isDocLoading
+                          ? "Preparing audio…"
+                          : isDocPlaying
+                            ? "Stop audio"
+                            : isDocRevealed
+                              ? `Read Aloud (${getLanguageDisplayName(previewLang)})`
+                              : "Scan & Read Aloud"}
+                      </span>
+                    </button>
+
+                    {!isDocRevealed && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRevealedDocs((prev) => ({
+                            ...prev,
+                            [previewDocKind]: true,
+                          }))
+                        }
+                        className="h-9 rounded-full border border-[#E6E2DA] bg-white px-3.5 text-xs font-medium text-[#141413] hover:bg-[#F2EFE9]"
+                      >
+                        Show summary only
+                      </button>
+                    )}
+                  </div>
+
+                  {isDocPlaying && (
+                    <div className="space-y-1">
+                      <div className="h-1 w-full overflow-hidden rounded-full bg-[#E6E2DA]">
+                        <div
+                          className="h-full rounded-full bg-[#1E6B43] transition-[width] duration-150"
+                          style={{ width: `${Math.max(8, previewProgress)}%` }}
+                        />
+                      </div>
+                      {previewEngineLabel && (
+                        <p className="text-[10px] text-[#6B6862]">
+                          {previewEngineLabel}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  <p className="text-[11px] text-[#6B6862]">{docSample.threadHint}</p>
+                </div>
+              </div>
+            </div>
+          </section>
+        );
+      })()}
 
       {/* Calm 3-Step Workflow Strip */}
       <section className="grid gap-6 border-t border-[#E6E2DA] pt-10 sm:grid-cols-3">

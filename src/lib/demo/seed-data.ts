@@ -212,3 +212,21 @@ export const DEMO_CALL_BRIEFS: Record<
     },
   },
 };
+
+export const DEMO_DOCUMENT = {
+  memberKey: "nani",
+  language_code: "en-IN",
+  extracted_json: {
+    document_type: "OPD Prescription",
+    sender_or_doctor: "Dr. Mehta · City Care Clinic",
+    stated_dates: ["3 days medicine left", "Re-visit in 5 days"],
+    amounts_or_numbers: ["Tab Telma 40 mg (1-0-0 morning)", "Tab Ecosprin 75 mg (night)"],
+    key_facts: [
+      "Blood pressure tablets (Telma 40 mg) finish in 3 days",
+      "Clinic follow-up visit in 5 days",
+    ],
+  },
+  readback_text:
+    "Prescription from Dr. Mehta: Blood pressure tablets (Telma 40 mg morning) finish in 3 days; clinic follow-up visit in 5 days. Please confirm with a doctor or family.",
+  readback_audio_path: "demo-doc:prescription",
+};

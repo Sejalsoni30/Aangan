@@ -1,4 +1,4 @@
-import { mapAiError } from "@/lib/ai/service";
+import { mapAiError, synthesizeSpeech } from "@/lib/ai/service";
 import { NotFoundAccessError, resolveAccessToken } from "@/lib/courtyard-service";
 import { getDbAdmin } from "@/lib/db/server";
 import { downloadPrivateBytes } from "@/lib/db/storage";
@@ -21,23 +21,40 @@ export async function GET(
 
     const { data: docRow } = await db
       .from<DocumentRow>("documents")
-      .select("id, courtyard_id, readback_audio_path")
+      .select("*")
       .eq("id", id)
       .eq("courtyard_id", resolved.courtyard.id)
       .maybeSingle();
 
-    if (!docRow || !docRow.readback_audio_path) {
+    if (!docRow || !docRow.readback_text) {
       return Response.json({ error: "Readback audio not ready." }, { status: 404 });
     }
 
-    const downloaded = await downloadPrivateBytes(docRow.readback_audio_path as string);
-    if (!downloaded) {
-      return Response.json({ error: "Readback audio file missing." }, { status: 404 });
+    if (
+      docRow.readback_audio_path &&
+      !docRow.readback_audio_path.startsWith("demo-doc:")
+    ) {
+      const downloaded = await downloadPrivateBytes(docRow.readback_audio_path);
+      if (downloaded) {
+        return new Response(downloaded.bytes as unknown as BodyInit, {
+          headers: {
+            "Content-Type": downloaded.contentType || "audio/mpeg",
+            "Cache-Control": "private, max-age=3600",
+          },
+        });
+      }
     }
 
-    return new Response(downloaded.bytes as unknown as BodyInit, {
+    const tts = await synthesizeSpeech({
+      text: docRow.readback_text,
+      languageCode: docRow.language_code || resolved.viewer.language_code,
+      speakerGender: resolved.viewer.speaker_gender,
+      pace: 0.9,
+    });
+
+    return new Response(new Uint8Array(tts.audioBuffer), {
       headers: {
-        "Content-Type": downloaded.contentType || "audio/mpeg",
+        "Content-Type": tts.contentType,
         "Cache-Control": "private, max-age=3600",
       },
     });

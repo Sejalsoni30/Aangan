@@ -196,7 +196,7 @@ export function DocumentScanner({
         <div className="mt-4 border-t border-[#E6E2DA] pt-4">
           {polling ? (
             <p className="text-sm text-[#6B6862]">
-              Reading your paper with Sarvam Document AI…
+              Reading your paper cleanly…
             </p>
           ) : displayedDoc.status === "failed" || displayedDoc.status === "rejected" ? (
             <p className="text-xs text-red-700">
