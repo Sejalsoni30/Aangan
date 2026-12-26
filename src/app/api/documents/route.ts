@@ -1,10 +1,10 @@
 import { metric } from "@vercel/functions";
 import { NotFoundAccessError, resolveAccessToken } from "@/lib/courtyard-service";
+import { getDbAdmin } from "@/lib/db/server";
+import { uploadPrivateBytes } from "@/lib/db/storage";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { mapSarvamError } from "@/lib/sarvam/client";
 import { submitDocumentExtractJob } from "@/lib/sarvam/doc-ai";
-import { getSupabaseAdmin } from "@/lib/supabase/server";
-import { uploadPrivateBytes } from "@/lib/supabase/storage";
 
 const MAX_DOC_BYTES = 4.5 * 1024 * 1024;
 const ALLOWED_DOC_TYPES = new Set([
@@ -93,7 +93,7 @@ export async function POST(request: Request) {
       languageCode,
     });
 
-    const supabase = getSupabaseAdmin();
+    const db = getDbAdmin();
     let storagePath: string | null = null;
     try {
       const candidatePath = `courtyards/${resolved.courtyard.id}/documents/${job.jobId}-${format.filename}`;
@@ -103,7 +103,7 @@ export async function POST(request: Request) {
       // Proceed even if storage upload fails
     }
 
-    const { data: docRow, error: insertErr } = await supabase
+    const { data: docRow, error: insertErr } = await db
       .from("documents")
       .insert({
         courtyard_id: resolved.courtyard.id,

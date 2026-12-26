@@ -1,11 +1,11 @@
 import { metric } from "@vercel/functions";
 import { NotFoundAccessError, resolveAccessToken } from "@/lib/courtyard-service";
+import { getDbAdmin } from "@/lib/db/server";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { mapSarvamError } from "@/lib/sarvam/client";
 import { dictatePostCallRecap } from "@/lib/sarvam/dictate";
 import { scoreThreadWithPrism } from "@/lib/sarvam/prism";
 import { MAX_AUDIO_BYTES, resolveAudioFormat } from "@/lib/sarvam/saaras";
-import { getSupabaseAdmin } from "@/lib/supabase/server";
 import type { ThreadRow } from "@/lib/types";
 
 export async function POST(request: Request) {
@@ -49,15 +49,15 @@ export async function POST(request: Request) {
     }
 
     const resolved = await resolveAccessToken(token);
-    const supabase = getSupabaseAdmin();
+    const db = getDbAdmin();
 
     const targetMemberId =
       typeof targetMemberIdRaw === "string" && targetMemberIdRaw.trim()
         ? targetMemberIdRaw.trim()
         : null;
 
-    let query = supabase
-      .from("threads")
+    let query = db
+      .from<ThreadRow>("threads")
       .select("id, person_name, summary, category")
       .eq("courtyard_id", resolved.courtyard.id)
       .eq("status", "open");
@@ -84,8 +84,8 @@ export async function POST(request: Request) {
 
     // Apply closed threads and any new follow-up discovered in the recap
     if (result.closeThreadIds.length > 0) {
-      await supabase
-        .from("threads")
+      await db
+        .from<ThreadRow>("threads")
         .update({
           status: "done",
           resolution_note: result.cleanText,
@@ -115,8 +115,8 @@ export async function POST(request: Request) {
         // Fallback score
       }
 
-      const { data: inserted } = await supabase
-        .from("threads")
+      const { data: inserted } = await db
+        .from<ThreadRow>("threads")
         .insert({
           courtyard_id: resolved.courtyard.id,
           person_member_id: targetMember.id,
@@ -135,7 +135,7 @@ export async function POST(request: Request) {
       if (inserted) createdFollowUp = inserted as ThreadRow;
     }
 
-    await supabase.from("call_recaps").insert({
+    await db.from("call_recaps").insert({
       courtyard_id: resolved.courtyard.id,
       member_id: resolved.viewer.id,
       target_member_id: targetMemberId,

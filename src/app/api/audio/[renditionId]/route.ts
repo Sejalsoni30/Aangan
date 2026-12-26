@@ -1,13 +1,11 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { NotFoundAccessError, resolveAccessToken } from "@/lib/courtyard-service";
+import { getDbAdmin } from "@/lib/db/server";
+import { downloadPrivateBytes, uploadPrivateBytes } from "@/lib/db/storage";
 import { mapSarvamError } from "@/lib/sarvam/client";
 import { synthesizeWithBulbul } from "@/lib/sarvam/tts";
-import { getSupabaseAdmin } from "@/lib/supabase/server";
-import {
-  downloadPrivateBytes,
-  uploadPrivateBytes,
-} from "@/lib/supabase/storage";
+import type { NoteRenditionRow, NoteRow } from "@/lib/types";
 
 export async function GET(
   request: Request,
@@ -24,11 +22,11 @@ export async function GET(
     }
 
     const resolved = await resolveAccessToken(token);
-    const supabase = getSupabaseAdmin();
+    const db = getDbAdmin();
 
-    const { data: rendition } = await supabase
-      .from("note_renditions")
-      .select("*, notes!inner(id, courtyard_id, author_member_id)")
+    const { data: rendition } = await db
+      .from<NoteRenditionRow>("note_renditions")
+      .select("*")
       .eq("id", renditionId)
       .maybeSingle();
 
@@ -36,17 +34,21 @@ export async function GET(
       return Response.json({ error: "Audio rendition not found." }, { status: 404 });
     }
 
-    const noteInfo = rendition.notes as unknown as {
-      id: string;
-      courtyard_id: string;
-      author_member_id: string;
-    };
+    const { data: noteInfo } = await db
+      .from<NoteRow>("notes")
+      .select("id, courtyard_id, author_member_id")
+      .eq("id", rendition.note_id)
+      .maybeSingle();
+
+    if (!noteInfo) {
+      return Response.json({ error: "Parent note not found." }, { status: 404 });
+    }
 
     if (noteInfo.courtyard_id !== resolved.courtyard.id) {
       return Response.json({ error: "Forbidden." }, { status: 403 });
     }
 
-    const audioPath = rendition.tts_audio_path as string | null;
+    const audioPath = rendition.tts_audio_path;
 
     // 1. Check pre-generated demo audio asset if flagged `demo:<noteKey>/<lang>.mp3`
     if (audioPath && audioPath.startsWith("demo:") && !slowMode) {
@@ -74,7 +76,7 @@ export async function GET(
       }
     }
 
-    // 2. Check private Supabase Storage cache
+    // 2. Check private Storage / Firestore blob cache
     if (audioPath && !audioPath.startsWith("demo:") && !slowMode) {
       const cached = await downloadPrivateBytes(audioPath);
       if (cached) {
@@ -87,13 +89,13 @@ export async function GET(
       }
     }
 
-    // 3. Synthesize via Bulbul v4 Flash and cache in Supabase Storage
+    // 3. Synthesize via Bulbul v4 Flash and cache in private Storage
     const author = resolved.members.find((m) => m.id === noteInfo.author_member_id);
     const tts = await synthesizeWithBulbul({
-      text: rendition.translated_text as string,
-      languageCode: rendition.language_code as string,
+      text: rendition.translated_text,
+      languageCode: rendition.language_code,
       speakerGender: author?.speaker_gender ?? "Female",
-      speaker: (rendition.tts_speaker as string) || undefined,
+      speaker: rendition.tts_speaker || undefined,
       pace: slowMode ? 0.85 : resolved.viewerKind === "elder" ? 0.92 : 1.0,
     });
 
@@ -101,8 +103,8 @@ export async function GET(
       const storagePath = `courtyards/${resolved.courtyard.id}/notes/${noteInfo.id}/${rendition.language_code}.mp3`;
       try {
         await uploadPrivateBytes(storagePath, tts.audioBuffer, tts.contentType);
-        await supabase
-          .from("note_renditions")
+        await db
+          .from<NoteRenditionRow>("note_renditions")
           .update({ tts_audio_path: storagePath })
           .eq("id", rendition.id);
       } catch {

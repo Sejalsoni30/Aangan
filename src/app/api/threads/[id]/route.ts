@@ -1,8 +1,9 @@
 import { metric } from "@vercel/functions";
 import { z } from "zod";
 import { NotFoundAccessError, resolveAccessToken } from "@/lib/courtyard-service";
+import { getDbAdmin } from "@/lib/db/server";
 import { mapSarvamError } from "@/lib/sarvam/client";
-import { getSupabaseAdmin } from "@/lib/supabase/server";
+import type { ThreadRow } from "@/lib/types";
 
 const UpdateThreadSchema = z.object({
   token: z.string().min(1),
@@ -26,10 +27,10 @@ export async function PATCH(
     }
 
     const resolved = await resolveAccessToken(parsed.data.token);
-    const supabase = getSupabaseAdmin();
+    const db = getDbAdmin();
 
-    const { data: updated, error } = await supabase
-      .from("threads")
+    const { data: updated, error } = await db
+      .from<ThreadRow>("threads")
       .update({
         status: parsed.data.status,
         resolution_note: parsed.data.resolution_note?.trim() || null,

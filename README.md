@@ -32,7 +32,7 @@ flowchart TD
     LLM --> Prism["Sarvam Prism<br/>POST /v2/systemone urgency probability"]
     API -->|POST /doc-ai/v1/job/extract| DocAI["Sarvam Document AI<br/>sarvam-vision-v1"]
     API -->|POST /v2/dictate| Dictate["Sarvam Dictate<br/>Post-call voice recap"]
-    API <--> Supabase["Supabase Postgres + Private Storage (aangan-media)"]
+    API <--> DB["Firebase (Firestore + Storage)<br/>or Supabase (Postgres + Storage)"]
 ```
 
 ---
@@ -73,18 +73,28 @@ npm run test:languages
 
 ### 1. Environment variables
 
-Copy `.env.example` to `.env.local` (never commit `.env.local`):
+Copy `.env.example` to `.env.local` (never commit `.env.local`). Aangan supports **Firebase (Cloud Firestore)** or **Supabase**:
 
 ```env
 SARVAM_API_KEY=your_sarvam_key
-NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key
-SUPABASE_STORAGE_BUCKET=aangan-media
+DATABASE_PROVIDER=auto
+
+# Option A: Firebase (Firestore + optional Storage bucket)
+FIREBASE_PROJECT_ID=your-firebase-project-id
+FIREBASE_CLIENT_EMAIL=firebase-adminsdk-xxxxx@your-firebase-project-id.iam.gserviceaccount.com
+FIREBASE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"
+FIREBASE_STORAGE_BUCKET=your-firebase-project-id.firebasestorage.app
+
+# Option B: Supabase (optional alternative)
+# NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+# SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key
+# SUPABASE_STORAGE_BUCKET=aangan-media
 ```
 
 ### 2. Database & Private Storage
 
-Run [`supabase/migrations/001_initial_schema.sql`](supabase/migrations/001_initial_schema.sql) in the Supabase SQL Editor (creates all tables with RLS enabled and the private `aangan-media` bucket).
+- **Firebase**: Create a Cloud Firestore database in your Firebase console, generate a Service Account private key JSON, and keep [`firestore.rules`](firestore.rules) / [`storage.rules`](storage.rules) locked down (`allow read, write: if false`). If `FIREBASE_STORAGE_BUCKET` is not set (e.g. Spark plan without Storage billing), voice notes and MP3 caches up to 700 KB automatically cache in Firestore `media_blobs`. Zero manual Firestore composite indexes are required.
+- **Supabase (alternative)**: Run [`supabase/migrations/001_initial_schema.sql`](supabase/migrations/001_initial_schema.sql) in the Supabase SQL Editor.
 
 ### 3. Pre-generate Demo Audio (optional, recommended before judging)
 
@@ -103,11 +113,17 @@ npm run dev
 
 Open `http://localhost:3000`.
 
-### 5. Deploy on Vercel
+### 5. Deploy on Vercel & Render
 
-1. Push to GitHub and import the repository in Vercel.
-2. Add `SARVAM_API_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_STORAGE_BUCKET` as **Secret** environment variables in Vercel Project Settings.
-3. Deploy.
+- **Vercel** ([`vercel.ts`](vercel.ts)):
+  1. Push to GitHub and import the repository in Vercel.
+  2. Add `SARVAM_API_KEY` and your Firebase env vars (`FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`, optional `FIREBASE_STORAGE_BUCKET`) — or Supabase env vars — as **Secret** environment variables.
+  3. Deploy (`vercel --prod` or Git integration).
+
+- **Render** ([`render.yaml`](render.yaml)):
+  1. In Render Dashboard, choose **New + -> Blueprint** and select `https://github.com/Sejalsoni30/Aangan`.
+  2. Fill the prompted secret environment variables (`SARVAM_API_KEY` + Firebase or Supabase credentials).
+  3. Render runs `npm ci && npm run build`, starts `npm run start` (listening on `$PORT`), and checks `/api/health`.
 
 ---
 

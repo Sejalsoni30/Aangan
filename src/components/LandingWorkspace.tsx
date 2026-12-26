@@ -34,6 +34,9 @@ interface CreatedMemberLink {
 interface HealthStatus {
   ok: boolean;
   sarvamConfigured: boolean;
+  databaseProvider?: "firebase" | "supabase" | null;
+  databaseConfigured?: boolean;
+  firebaseConfigured?: boolean;
   supabaseConfigured: boolean;
 }
 
@@ -223,7 +226,7 @@ export function LandingWorkspace() {
       if (!res.ok || !payload.coordinatorToken) {
         setDemoError(
           payload.error ??
-            "Could not open the demo family right now. Configure Supabase & Sarvam env vars in .env.local."
+            "Could not open the demo family right now. Configure Sarvam and Firebase or Supabase env vars in .env.local."
         );
         return;
       }
@@ -325,8 +328,16 @@ export function LandingWorkspace() {
   };
 
   const previewSample = PREVIEW_SAMPLES[previewLang] ?? PREVIEW_SAMPLES["en-IN"];
-  const needsSetup =
-    health !== null && (!health.sarvamConfigured || !health.supabaseConfigured);
+  const dbReady = Boolean(
+    health?.databaseConfigured || health?.firebaseConfigured || health?.supabaseConfigured
+  );
+  const needsSetup = health !== null && (!health.sarvamConfigured || !dbReady);
+  const activeDbLabel =
+    health?.databaseProvider === "firebase"
+      ? "Firebase DB ready"
+      : health?.databaseProvider === "supabase"
+        ? "Supabase DB ready"
+        : "Live services ready";
 
   return (
     <div className="space-y-16">
@@ -350,7 +361,7 @@ export function LandingWorkspace() {
                   needsSetup ? "bg-amber-500" : "bg-[#1E6B43]"
                 }`}
               />
-              {needsSetup ? "Local env setup needed" : "Live services ready"}
+              {needsSetup ? "Local env setup needed" : activeDbLabel}
             </span>
           )}
           <button
@@ -431,10 +442,10 @@ export function LandingWorkspace() {
                   SARVAM_API_KEY
                 </code>
               ) : null}
-              {!health.sarvamConfigured && !health.supabaseConfigured ? " and " : null}
-              {!health.supabaseConfigured ? (
+              {!health.sarvamConfigured && !dbReady ? " and " : null}
+              {!dbReady ? (
                 <code className="rounded bg-[#FAF9F6] px-1 py-0.5 font-mono text-[11px] text-[#141413]">
-                  Supabase URL &amp; service key
+                  Firebase or Supabase DB credentials
                 </code>
               ) : null}{" "}
               to{" "}

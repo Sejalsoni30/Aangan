@@ -1,7 +1,8 @@
 import { NotFoundAccessError, resolveAccessToken } from "@/lib/courtyard-service";
+import { getDbAdmin } from "@/lib/db/server";
+import { downloadPrivateBytes } from "@/lib/db/storage";
 import { mapSarvamError } from "@/lib/sarvam/client";
-import { getSupabaseAdmin } from "@/lib/supabase/server";
-import { downloadPrivateBytes } from "@/lib/supabase/storage";
+import type { DocumentRow } from "@/lib/types";
 
 export async function GET(
   request: Request,
@@ -16,10 +17,10 @@ export async function GET(
     }
 
     const resolved = await resolveAccessToken(token);
-    const supabase = getSupabaseAdmin();
+    const db = getDbAdmin();
 
-    const { data: docRow } = await supabase
-      .from("documents")
+    const { data: docRow } = await db
+      .from<DocumentRow>("documents")
       .select("id, courtyard_id, readback_audio_path")
       .eq("id", id)
       .eq("courtyard_id", resolved.courtyard.id)

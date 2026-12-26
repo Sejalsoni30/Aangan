@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { NotFoundAccessError, resolveAccessToken } from "@/lib/courtyard-service";
+import { getDbAdmin } from "@/lib/db/server";
+import { uploadPrivateBytes } from "@/lib/db/storage";
 import { mapSarvamError } from "@/lib/sarvam/client";
 import {
   checkDocumentJob,
@@ -8,8 +10,7 @@ import {
 import { scoreThreadWithPrism } from "@/lib/sarvam/prism";
 import { translateText } from "@/lib/sarvam/translate";
 import { synthesizeWithBulbul } from "@/lib/sarvam/tts";
-import { getSupabaseAdmin } from "@/lib/supabase/server";
-import { uploadPrivateBytes } from "@/lib/supabase/storage";
+import type { DocumentRow, ThreadRow } from "@/lib/types";
 
 const ShareDocSchema = z.object({
   token: z.string().min(1),
@@ -28,10 +29,10 @@ export async function GET(
     }
 
     const resolved = await resolveAccessToken(token);
-    const supabase = getSupabaseAdmin();
+    const db = getDbAdmin();
 
-    const { data: docRow } = await supabase
-      .from("documents")
+    const { data: docRow } = await db
+      .from<DocumentRow>("documents")
       .select("*")
       .eq("id", id)
       .eq("courtyard_id", resolved.courtyard.id)
@@ -43,18 +44,18 @@ export async function GET(
 
     if (
       ["completed", "partially_completed", "failed", "rejected"].includes(
-        docRow.status as string
+        docRow.status
       ) &&
       docRow.readback_text
     ) {
       return Response.json({ document: docRow });
     }
 
-    const checked = await checkDocumentJob(docRow.sarvam_job_id as string);
+    const checked = await checkDocumentJob(docRow.sarvam_job_id);
     if (!["completed", "partially_completed", "failed", "rejected"].includes(checked.status)) {
       if (checked.status !== docRow.status) {
-        await supabase
-          .from("documents")
+        await db
+          .from<DocumentRow>("documents")
           .update({ status: checked.status })
           .eq("id", docRow.id);
       }
@@ -64,8 +65,8 @@ export async function GET(
     }
 
     if (checked.status === "failed" || checked.status === "rejected") {
-      const { data: failedRow } = await supabase
-        .from("documents")
+      const { data: failedRow } = await db
+        .from<DocumentRow>("documents")
         .update({ status: checked.status })
         .eq("id", docRow.id)
         .select("*")
@@ -73,8 +74,7 @@ export async function GET(
       return Response.json({ document: failedRow ?? { ...docRow, status: checked.status } });
     }
 
-    const targetLang =
-      (docRow.language_code as string) || resolved.viewer.language_code;
+    const targetLang = docRow.language_code || resolved.viewer.language_code;
     const englishReadback =
       checked.englishReadback ?? `Paper scanned. ${DOCUMENT_SAFETY_DISCLAIMER}`;
 
@@ -101,8 +101,8 @@ export async function GET(
       // Non-fatal; text readback is still available
     }
 
-    const { data: updatedDoc } = await supabase
-      .from("documents")
+    const { data: updatedDoc } = await db
+      .from<DocumentRow>("documents")
       .update({
         status: checked.status,
         extracted_json: checked.extracted,
@@ -139,10 +139,10 @@ export async function POST(
     }
 
     const resolved = await resolveAccessToken(parsed.data.token);
-    const supabase = getSupabaseAdmin();
+    const db = getDbAdmin();
 
-    const { data: docRow } = await supabase
-      .from("documents")
+    const { data: docRow } = await db
+      .from<DocumentRow>("documents")
       .select("*")
       .eq("id", id)
       .eq("courtyard_id", resolved.courtyard.id)
@@ -194,7 +194,7 @@ export async function POST(
         category,
         summary: englishSummary,
         statedDate: statedDates[0] ?? null,
-        sourceSentence: docRow.readback_text as string,
+        sourceSentence: docRow.readback_text,
       });
       urgencyProb = scored.urgencyProb;
       urgencyScore = scored.urgencyScore;
@@ -202,8 +202,8 @@ export async function POST(
       // keep grounded fallback score
     }
 
-    const { data: thread, error: threadErr } = await supabase
-      .from("threads")
+    const { data: thread, error: threadErr } = await db
+      .from<ThreadRow>("threads")
       .insert({
         courtyard_id: resolved.courtyard.id,
         person_member_id: resolved.viewer.id,
@@ -211,7 +211,7 @@ export async function POST(
         category,
         summary: englishSummary,
         stated_date: statedDates[0] ?? null,
-        source_sentence: docRow.readback_text as string,
+        source_sentence: docRow.readback_text,
         status: "open",
         prism_urgency_prob: urgencyProb,
         prism_score: urgencyScore,
@@ -224,8 +224,8 @@ export async function POST(
       throw new Error(threadErr?.message ?? "Could not share document to family.");
     }
 
-    await supabase
-      .from("documents")
+    await db
+      .from<DocumentRow>("documents")
       .update({ shared_thread_id: thread.id })
       .eq("id", docRow.id);
 

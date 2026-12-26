@@ -1,5 +1,5 @@
 import { SarvamAI, SarvamAIClient, SarvamAIError, SarvamAITimeoutError } from "sarvamai";
-import { SupabaseConfigError } from "@/lib/supabase/server";
+import { isDatabaseConfigError } from "@/lib/db/server";
 
 export class SarvamConfigError extends Error {
   constructor(message = "SARVAM_API_KEY is not configured on the server.") {
@@ -69,11 +69,11 @@ function extractBodyError(body: unknown): {
  * leaking API keys or internal stack traces.
  */
 export function mapSarvamError(err: unknown): MappedSarvamError {
-  if (err instanceof SupabaseConfigError) {
+  if (isDatabaseConfigError(err)) {
     return {
       status: 500,
-      code: "missing_supabase_config",
-      userMessage: err.message,
+      code: "missing_database_config",
+      userMessage: err instanceof Error ? err.message : "Database configuration missing.",
       retryable: false,
       requestId: null,
     };

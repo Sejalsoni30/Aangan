@@ -1,0 +1,11 @@
+rules_version = '2';
+
+// Voice notes, cached Bulbul TTS audio, and elder document scans are read/written
+// exclusively via Firebase Admin SDK in Next.js server routes.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

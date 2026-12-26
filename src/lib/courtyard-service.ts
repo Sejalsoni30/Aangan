@@ -14,11 +14,11 @@ import {
 } from "@/lib/sarvam/threads";
 import { translateText } from "@/lib/sarvam/translate";
 import { synthesizeWithBulbul } from "@/lib/sarvam/tts";
-import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { getDbAdmin } from "@/lib/db/server";
 import {
   removePrivatePaths,
   uploadPrivateBytes,
-} from "@/lib/supabase/storage";
+} from "@/lib/db/storage";
 import { generateAccessToken, hashAccessToken } from "@/lib/tokens";
 import type {
   CallPriorityCard,
@@ -29,6 +29,7 @@ import type {
   MemberRole,
   MemberRow,
   NoteRenditionRow,
+  NoteRow,
   NoteWithAuthor,
   SpeakerGender,
   ThreadRow,
@@ -54,25 +55,25 @@ export async function resolveAccessToken(
   const token = rawToken.trim();
   if (!token) throw new NotFoundAccessError();
 
-  const supabase = getSupabaseAdmin();
+  const db = getDbAdmin();
   const tokenHash = hashAccessToken(token);
 
   // Check member token first
-  const { data: memberMatch } = await supabase
-    .from("members")
+  const { data: memberMatch } = await db
+    .from<MemberRow & { token_hash?: string }>("members")
     .select("*")
     .eq("token_hash", tokenHash)
     .maybeSingle();
 
   if (memberMatch) {
     const [{ data: courtyard }, { data: members }] = await Promise.all([
-      supabase
-        .from("courtyards")
+      db
+        .from<CourtyardRow>("courtyards")
         .select("*")
         .eq("id", memberMatch.courtyard_id)
         .single(),
-      supabase
-        .from("members")
+      db
+        .from<MemberRow>("members")
         .select("*")
         .eq("courtyard_id", memberMatch.courtyard_id)
         .order("created_at", { ascending: true }),
@@ -88,24 +89,24 @@ export async function resolveAccessToken(
           : "member";
 
     return {
-      courtyard: courtyard as CourtyardRow,
-      viewer: memberMatch as MemberRow,
+      courtyard,
+      viewer: memberMatch,
       viewerKind,
-      members: (members ?? []) as MemberRow[],
+      members: members ?? [],
     };
   }
 
   // Otherwise check courtyard coordinator token
-  const { data: courtyardMatch } = await supabase
-    .from("courtyards")
+  const { data: courtyardMatch } = await db
+    .from<CourtyardRow & { coordinator_token_hash?: string }>("courtyards")
     .select("*")
     .eq("coordinator_token_hash", tokenHash)
     .maybeSingle();
 
   if (!courtyardMatch) throw new NotFoundAccessError();
 
-  const { data: members } = await supabase
-    .from("members")
+  const { data: members } = await db
+    .from<MemberRow>("members")
     .select("*")
     .eq("courtyard_id", courtyardMatch.id)
     .order("created_at", { ascending: true });
@@ -140,7 +141,7 @@ export async function getCourtyardSnapshot(
   overrideLang?: string
 ): Promise<CourtyardSnapshot> {
   const resolved = await resolveAccessToken(rawToken);
-  const supabase = getSupabaseAdmin();
+  const db = getDbAdmin();
   const viewerLang =
     overrideLang && SUPPORTED_LANGUAGE_CODES.has(overrideLang)
       ? overrideLang
@@ -153,30 +154,37 @@ export async function getCourtyardSnapshot(
     { data: briefRows },
     { data: recapRows },
   ] = await Promise.all([
-    supabase
-      .from("notes")
+    db
+      .from<NoteRow>("notes")
       .select("*")
       .eq("courtyard_id", resolved.courtyard.id)
       .order("created_at", { ascending: false })
       .limit(40),
-    supabase
-      .from("threads")
+    db
+      .from<ThreadRow>("threads")
       .select("*")
       .eq("courtyard_id", resolved.courtyard.id)
       .order("created_at", { ascending: false }),
-    supabase
-      .from("documents")
+    db
+      .from<DocumentRow>("documents")
       .select("*")
       .eq("courtyard_id", resolved.courtyard.id)
       .order("created_at", { ascending: false })
       .limit(20),
-    supabase
-      .from("call_briefs")
+    db
+      .from<{
+        courtyard_id: string;
+        target_member_id: string;
+        viewer_language: string;
+        why: string;
+        things_to_ask: string[];
+        threads_fingerprint: string;
+      }>("call_briefs")
       .select("*")
       .eq("courtyard_id", resolved.courtyard.id)
       .eq("viewer_language", viewerLang),
-    supabase
-      .from("call_recaps")
+    db
+      .from<CallRecapRow>("call_recaps")
       .select("*")
       .eq("courtyard_id", resolved.courtyard.id)
       .order("created_at", { ascending: false })
@@ -200,8 +208,8 @@ export async function getCourtyardSnapshot(
   const renditionsMap = new Map<string, NoteRenditionRow>();
 
   if (noteIds.length > 0) {
-    const { data: renditionRows } = await supabase
-      .from("note_renditions")
+    const { data: renditionRows } = await db
+      .from<NoteRenditionRow>("note_renditions")
       .select("*")
       .in("note_id", noteIds)
       .eq("language_code", viewerLang);
@@ -231,8 +239,8 @@ export async function getCourtyardSnapshot(
             viewerLang,
             author?.speaker_gender ?? "Female"
           );
-          const { data: inserted } = await supabase
-            .from("note_renditions")
+          const { data: inserted } = await db
+            .from<NoteRenditionRow>("note_renditions")
             .upsert(
               {
                 note_id: note.id,
@@ -317,7 +325,7 @@ export async function getCourtyardSnapshot(
             why = generated.why;
             thingsToAsk = generated.thingsToAsk;
 
-            await supabase.from("call_briefs").upsert(
+            await db.from("call_briefs").upsert(
               {
                 courtyard_id: resolved.courtyard.id,
                 target_member_id: member.id,
@@ -447,11 +455,11 @@ export interface CreateCourtyardInput {
 }
 
 export async function createCourtyardWithMembers(input: CreateCourtyardInput) {
-  const supabase = getSupabaseAdmin();
+  const db = getDbAdmin();
   const coordinatorToken = generateAccessToken();
 
-  const { data: courtyard, error: courtyardErr } = await supabase
-    .from("courtyards")
+  const { data: courtyard, error: courtyardErr } = await db
+    .from<CourtyardRow & { coordinator_token_hash?: string }>("courtyards")
     .insert({
       name: input.courtyardName.trim(),
       coordinator_token: coordinatorToken,
@@ -474,21 +482,22 @@ export async function createCourtyardWithMembers(input: CreateCourtyardInput) {
       language_code: SUPPORTED_LANGUAGE_CODES.has(m.language_code)
         ? m.language_code
         : "hi-IN",
-      speaker_gender: m.speaker_gender === "Male" ? "Male" : "Female",
-      role: m.role ?? (idx === 0 ? "coordinator" : "member"),
+      speaker_gender: (m.speaker_gender === "Male" ? "Male" : "Female") as SpeakerGender,
+      role: (m.role ?? (idx === 0 ? "coordinator" : "member")) as MemberRole,
       phone: m.phone?.trim() || null,
       access_token: token,
       token_hash: hashAccessToken(token),
     };
   });
 
-  const { data: members, error: membersErr } = await supabase
-    .from("members")
+  const { data: members, error: membersErr } = await db
+    .from<MemberRow>("members")
     .insert(memberPayloads)
     .select("*");
 
   if (membersErr || !members) {
-    await supabase.from("courtyards").delete().eq("id", courtyard.id);
+    await db.from("members").delete().eq("courtyard_id", courtyard.id);
+    await db.from("courtyards").delete().eq("id", courtyard.id);
     throw new Error(membersErr?.message ?? "Failed to add courtyard members.");
   }
 
@@ -518,11 +527,11 @@ export async function addMemberToCourtyard(
     throw new Error("Only the courtyard coordinator can add new family members.");
   }
 
-  const supabase = getSupabaseAdmin();
+  const db = getDbAdmin();
   const token = generateAccessToken();
 
-  const { data: member, error } = await supabase
-    .from("members")
+  const { data: member, error } = await db
+    .from<MemberRow & { token_hash?: string }>("members")
     .insert({
       courtyard_id: resolved.courtyard.id,
       name: memberInput.name.trim(),
@@ -561,7 +570,7 @@ export async function processFamilyNote(params: {
   durationSeconds?: number;
 }) {
   const resolved = await resolveAccessToken(params.token);
-  const supabase = getSupabaseAdmin();
+  const db = getDbAdmin();
   const author = resolved.viewer;
 
   const keyterms = resolved.members
@@ -600,8 +609,8 @@ export async function processFamilyNote(params: {
   }
 
   // Insert note first to get deterministic noteId for private Storage paths
-  const { data: note, error: noteErr } = await supabase
-    .from("notes")
+  const { data: note, error: noteErr } = await db
+    .from<NoteRow>("notes")
     .insert({
       courtyard_id: resolved.courtyard.id,
       author_member_id: author.id,
@@ -624,8 +633,8 @@ export async function processFamilyNote(params: {
     const origPath = `courtyards/${resolved.courtyard.id}/notes/${note.id}/original.${ext}`;
     try {
       await uploadPrivateBytes(origPath, params.audioBuffer, params.audioContentType);
-      await supabase
-        .from("notes")
+      await db
+        .from<NoteRow>("notes")
         .update({ original_audio_path: origPath })
         .eq("id", note.id);
     } catch {
@@ -690,7 +699,7 @@ export async function processFamilyNote(params: {
   );
 
   if (renditionRecords.length > 0) {
-    await supabase
+    await db
       .from("note_renditions")
       .upsert(renditionRecords, { onConflict: "note_id,language_code" });
   }
@@ -732,8 +741,8 @@ export async function processFamilyNote(params: {
       // Fallback probability if Prism temporarily unavailable
     }
 
-    const { data: threadRow } = await supabase
-      .from("threads")
+    const { data: threadRow } = await db
+      .from<ThreadRow>("threads")
       .insert({
         courtyard_id: resolved.courtyard.id,
         note_id: note.id,
@@ -763,19 +772,19 @@ export async function processFamilyNote(params: {
 }
 
 export async function createIsolatedDemoCourtyard(demoSessionId: string) {
-  const supabase = getSupabaseAdmin();
+  const db = getDbAdmin();
 
   // Check if visitor already has an isolated demo courtyard in this session
-  const { data: existingCourtyard } = await supabase
-    .from("courtyards")
+  const { data: existingCourtyard } = await db
+    .from<CourtyardRow>("courtyards")
     .select("*")
     .eq("is_demo", true)
     .eq("demo_session_id", demoSessionId)
     .maybeSingle();
 
   if (existingCourtyard) {
-    const { data: members } = await supabase
-      .from("members")
+    const { data: members } = await db
+      .from<MemberRow>("members")
       .select("*")
       .eq("courtyard_id", existingCourtyard.id)
       .order("created_at", { ascending: true });
@@ -786,8 +795,8 @@ export async function createIsolatedDemoCourtyard(demoSessionId: string) {
   }
 
   const coordinatorToken = generateAccessToken();
-  const { data: courtyard, error: courtyardErr } = await supabase
-    .from("courtyards")
+  const { data: courtyard, error: courtyardErr } = await db
+    .from<CourtyardRow & { coordinator_token_hash?: string }>("courtyards")
     .insert({
       name: DEMO_COURTYARD_NAME,
       coordinator_token: coordinatorToken,
@@ -817,13 +826,14 @@ export async function createIsolatedDemoCourtyard(demoSessionId: string) {
     };
   });
 
-  const { data: insertedMembers, error: memberErr } = await supabase
-    .from("members")
+  const { data: insertedMembers, error: memberErr } = await db
+    .from<MemberRow>("members")
     .insert(memberInsert)
     .select("*");
 
   if (memberErr || !insertedMembers) {
-    await supabase.from("courtyards").delete().eq("id", courtyard.id);
+    await db.from("members").delete().eq("courtyard_id", courtyard.id);
+    await db.from("courtyards").delete().eq("id", courtyard.id);
     throw new Error(memberErr?.message ?? "Could not seed demo members.");
   }
 
@@ -840,8 +850,8 @@ export async function createIsolatedDemoCourtyard(demoSessionId: string) {
     if (!author) continue;
 
     const noteCreatedAt = new Date(now - noteSeed.hoursAgo * 3600 * 1000).toISOString();
-    const { data: noteRow } = await supabase
-      .from("notes")
+    const { data: noteRow } = await db
+      .from<NoteRow>("notes")
       .insert({
         courtyard_id: courtyard.id,
         author_member_id: author.id,
@@ -868,11 +878,11 @@ export async function createIsolatedDemoCourtyard(demoSessionId: string) {
       })
     );
 
-    await supabase.from("note_renditions").insert(renditionRows);
+    await db.from("note_renditions").insert(renditionRows);
 
     for (const threadSeed of noteSeed.threads) {
       const targetMember = memberByKey.get(threadSeed.personKey) ?? author;
-      await supabase.from("threads").insert({
+      await db.from("threads").insert({
         courtyard_id: courtyard.id,
         note_id: noteRow.id,
         person_member_id: targetMember.id,
@@ -891,8 +901,8 @@ export async function createIsolatedDemoCourtyard(demoSessionId: string) {
   }
 
   // Seed initial call_briefs so the demo renders in < 1 second without waiting on LLM
-  const { data: openThreads } = await supabase
-    .from("threads")
+  const { data: openThreads } = await db
+    .from<ThreadRow>("threads")
     .select("*")
     .eq("courtyard_id", courtyard.id)
     .eq("status", "open");
@@ -912,7 +922,7 @@ export async function createIsolatedDemoCourtyard(demoSessionId: string) {
     const fp = fingerprintThreads(memberThreads);
 
     for (const [langCode, brief] of Object.entries(langs)) {
-      await supabase.from("call_briefs").upsert(
+      await db.from("call_briefs").upsert(
         {
           courtyard_id: courtyard.id,
           target_member_id: targetMember.id,
@@ -934,10 +944,10 @@ export async function createIsolatedDemoCourtyard(demoSessionId: string) {
 
 export async function deleteNoteFromCourtyard(token: string, noteId: string) {
   const resolved = await resolveAccessToken(token);
-  const supabase = getSupabaseAdmin();
+  const db = getDbAdmin();
 
-  const { data: note } = await supabase
-    .from("notes")
+  const { data: note } = await db
+    .from<NoteRow>("notes")
     .select("id, courtyard_id, author_member_id, original_audio_path")
     .eq("id", noteId)
     .eq("courtyard_id", resolved.courtyard.id)
@@ -954,18 +964,20 @@ export async function deleteNoteFromCourtyard(token: string, noteId: string) {
     throw new Error("Only the note author or coordinator can delete this note.");
   }
 
-  const { data: renditions } = await supabase
-    .from("note_renditions")
+  const { data: renditions } = await db
+    .from<NoteRenditionRow>("note_renditions")
     .select("tts_audio_path")
     .eq("note_id", note.id);
 
   const storagePaths = [
-    note.original_audio_path as string | null,
-    ...((renditions ?? []).map((r) => r.tts_audio_path as string | null)),
+    note.original_audio_path,
+    ...((renditions ?? []).map((r) => r.tts_audio_path)),
   ];
 
   await removePrivatePaths(storagePaths);
-  const { error } = await supabase.from("notes").delete().eq("id", note.id);
+  await db.from("note_renditions").delete().eq("note_id", note.id);
+  await db.from("threads").delete().eq("note_id", note.id);
+  const { error } = await db.from("notes").delete().eq("id", note.id);
   if (error) {
     throw new Error(error.message);
   }
@@ -977,41 +989,54 @@ export async function deleteWholeCourtyard(token: string) {
     throw new Error("Only the coordinator link can delete the whole courtyard.");
   }
 
-  const supabase = getSupabaseAdmin();
+  const db = getDbAdmin();
   const courtyardId = resolved.courtyard.id;
 
   const [{ data: notes }, { data: docs }] = await Promise.all([
-    supabase
-      .from("notes")
+    db
+      .from<NoteRow>("notes")
       .select("id, original_audio_path")
       .eq("courtyard_id", courtyardId),
-    supabase
-      .from("documents")
+    db
+      .from<DocumentRow>("documents")
       .select("storage_path, readback_audio_path")
       .eq("courtyard_id", courtyardId),
   ]);
 
-  const noteIds = (notes ?? []).map((n) => n.id as string);
+  const noteIds = (notes ?? []).map((n) => n.id);
   let renditionPaths: Array<string | null> = [];
   if (noteIds.length > 0) {
-    const { data: renditions } = await supabase
-      .from("note_renditions")
+    const { data: renditions } = await db
+      .from<NoteRenditionRow>("note_renditions")
       .select("tts_audio_path")
       .in("note_id", noteIds);
-    renditionPaths = (renditions ?? []).map((r) => r.tts_audio_path as string | null);
+    renditionPaths = (renditions ?? []).map((r) => r.tts_audio_path);
   }
 
   const allPaths = [
-    ...((notes ?? []).map((n) => n.original_audio_path as string | null)),
+    ...((notes ?? []).map((n) => n.original_audio_path)),
     ...renditionPaths,
     ...((docs ?? []).flatMap((d) => [
-      d.storage_path as string | null,
-      d.readback_audio_path as string | null,
+      d.storage_path,
+      d.readback_audio_path,
     ])),
   ];
 
   await removePrivatePaths(allPaths);
-  const { error } = await supabase.from("courtyards").delete().eq("id", courtyardId);
+
+  if (noteIds.length > 0) {
+    await db.from("note_renditions").delete().in("note_id", noteIds);
+  }
+  await Promise.all([
+    db.from("threads").delete().eq("courtyard_id", courtyardId),
+    db.from("call_briefs").delete().eq("courtyard_id", courtyardId),
+    db.from("documents").delete().eq("courtyard_id", courtyardId),
+    db.from("call_recaps").delete().eq("courtyard_id", courtyardId),
+    db.from("notes").delete().eq("courtyard_id", courtyardId),
+    db.from("members").delete().eq("courtyard_id", courtyardId),
+  ]);
+
+  const { error } = await db.from("courtyards").delete().eq("id", courtyardId);
   if (error) {
     throw new Error(error.message);
   }

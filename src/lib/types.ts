@@ -25,6 +25,19 @@ export interface MemberRow {
   created_at: string;
 }
 
+export interface NoteRow {
+  id: string;
+  courtyard_id: string;
+  author_member_id: string;
+  source_language: string;
+  raw_transcript: string;
+  duration_seconds: number | null;
+  original_audio_path: string | null;
+  input_mode: "voice" | "text" | "document";
+  stt_request_id: string | null;
+  created_at: string;
+}
+
 export interface NoteRenditionRow {
   id: string;
   note_id: string;
