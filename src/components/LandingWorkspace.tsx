@@ -1,17 +1,24 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowRightIcon,
   CheckIcon,
   CopyIcon,
+  PauseIcon,
   PhoneIcon,
+  PlayIcon,
   ShareIcon,
 } from "@/components/Icons";
 import { SaarasTestBench } from "@/components/SaarasTestBench";
-import { AANGAN_LANGUAGES } from "@/lib/languages";
+import { AANGAN_LANGUAGES, getLanguageDisplayName } from "@/lib/languages";
+import {
+  PREVIEW_ORIGINAL_LANGUAGE,
+  PREVIEW_ORIGINAL_TEXT,
+  PREVIEW_SAMPLES,
+} from "@/lib/preview-samples";
 import type { MemberRole, SpeakerGender } from "@/lib/types";
 
 interface DraftMember {
@@ -42,130 +49,17 @@ interface HealthStatus {
   supabaseConfigured: boolean;
 }
 
-const PREVIEW_SAMPLES: Record<
-  string,
-  {
-    translatedNote: string;
-    why: string;
-    questions: [string, string, string];
-  }
-> = {
-  "en-IN": {
-    translatedNote:
-      "Knee has been aching slightly since Tuesday; Dr. Mehta's checkup is tomorrow at 10:30 AM.",
-    why: "Health follow-up · Clinic visit scheduled tomorrow morning.",
-    questions: [
-      "How is the knee pain feeling today?",
-      "Do you need a ride to Dr. Mehta at 10:30 AM?",
-      "Are your morning blood pressure tablets still in stock?",
-    ],
-  },
-  "hi-IN": {
-    translatedNote:
-      "मंगलवार से घुटने में हल्का दर्द है; कल सुबह 10:30 बजे डॉ. मेहता से अपॉइंटमेंट है।",
-    why: "स्वास्थ्य अपडेट · कल सुबह क्लिनिक जाने का समय तय है।",
-    questions: [
-      "आज घुटने का दर्द कैसा लग रहा है?",
-      "क्या कल 10:30 बजे क्लिनिक जाने के लिए किसी साथ की ज़रूरत है?",
-      "क्या सुबह की दवाइयाँ पूरी बची हैं?",
-    ],
-  },
-  "ta-IN": {
-    translatedNote:
-      "செவ்வாய்க்கிழமை முதல் முழங்காலில் லேசான வலி; நாளை காலை 10:30 மணிக்கு டாக்டர் மேத்தா சந்திப்பு.",
-    why: "உடல்நலப் பின்தொடர்தல் · நாளை காலை மருத்துவமனைச் சந்திப்பு.",
-    questions: [
-      "இன்று முழங்கால் வலி எப்படி இருக்கிறது?",
-      "நாளை 10:30 மணிக்கு மருத்துவமனை செல்ல துணை தேவையா?",
-      "காலை மாத்திரைகள் கையிருப்பில் உள்ளதா?",
-    ],
-  },
-  "bn-IN": {
-    translatedNote:
-      "মঙ্গলবার থেকে হাঁটুতে হালকা ব্যথা; আগামীকাল সকাল ১০:৩০-এ ডঃ মেহতার সাথে দেখা।",
-    why: "স্বাস্থ্য আপডেট · আগামীকাল সকালে ডাক্তার দেখানোর সময় রয়েছে।",
-    questions: [
-      "আজ হাঁটুর ব্যথা এখন কেমন আছে?",
-      "কাল সকাল ১০:৩০-এ ক্লিনিকে যাওয়ার জন্য সাহায্য লাগবে কি?",
-      "সকালের ওষুধ কি এখনও যথেষ্ট আছে?",
-    ],
-  },
-  "mr-IN": {
-    translatedNote:
-      "मंगळवारपासून गुडघ्यात थोडी दुखणी आहे; उद्या सकाळी १०:३० ला डॉ. मेहतांची भेट आहे.",
-    why: "आरोग्य अपडेट · उद्या सकाळी दवाखान्यात जाण्याचे नियोजन आहे.",
-    questions: [
-      "आज गुडघ्याचा त्रास कसा आहे?",
-      "उद्या १०:३० ला दवाखान्यात जाण्यासाठी मदत हवी आहे का?",
-      "सकाळच्या गोळ्या अजून शिल्लक आहेत का?",
-    ],
-  },
-  "gu-IN": {
-    translatedNote:
-      "મંગળવારથી ઘૂંટણમાં હળવો દુખાવો છે; કાલે સવારે ૧૦:૩૦ વાગ્યે ડૉ. મહેતાની મુલાકાત છે.",
-    why: "સ્વાસ્થ્ય નોંધ · આવતીકાલે સવારે ક્લિનિકની મુલાકાત નક્કી છે.",
-    questions: [
-      "આજે ઘૂંટણનો દુખાવો કેવો લાગે છે?",
-      "કાલે ૧૦:૩૦ વાગ્યે ક્લિનિક જવા માટે કોઈની મદદ જોઈએ છે?",
-      "સવારની દવાઓ પૂરતી બચી છે ને?",
-    ],
-  },
-  "te-IN": {
-    translatedNote:
-      "మంగళవారం నుండి మోకాలిలో కొంచెం నొప్పిగా ఉంది; రేపు ఉదయం 10:30 గంటలకు డాక్టర్ మెహతా అపాయింట్‌మెంట్.",
-    why: "ఆరోగ్య సమాచారం · రేపు ఉదయం క్లినిక్ సందర్శన ఉంది.",
-    questions: [
-      "ఈరోజు మోకాలి నొప్పి ఎలా ఉంది?",
-      "రేపు 10:30 కి క్లినిక్‌కు వెళ్లడానికి సహాయం అవసరమా?",
-      "ఉదయం వేసుకునే మందులు సరిపడా ఉన్నాయా?",
-    ],
-  },
-  "kn-IN": {
-    translatedNote:
-      "ಮಂಗಳವಾರದಿಂದ ಮೊಣಕಾಲಿನಲ್ಲಿ ಸ್ವಲ್ಪ ನೋವಿದೆ; ನಾಳೆ ಬೆಳಿಗ್ಗೆ 10:30ಕ್ಕೆ ಡಾ. ಮೆಹ್ತಾ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್.",
-    why: "ಆರೋಗ್ಯ ಮಾಹಿತಿ · ನಾಳೆ ಬೆಳಿಗ್ಗೆ ಕ್ಲಿನಿಕ್ ಭೇಟಿ ನಿಗದಿಯಾಗಿದೆ.",
-    questions: [
-      "ಇಂದು ಮೊಣಕಾಲಿನ ನೋವು ಹೇಗಿದೆ?",
-      "ನಾಳೆ 10:30ಕ್ಕೆ ಕ್ಲಿನಿಕ್‌ಗೆ ಹೋಗಲು ಸಹಾಯ ಬೇಕೇ?",
-      "ಬೆಳಗಿನ ಮಾತ್ರೆಗಳು ಇನ್ನೂ ಸಾಕಷ್ಟಿವೆಯೇ?",
-    ],
-  },
-  "ml-IN": {
-    translatedNote:
-      "ചൊവ്വാഴ്ച മുതൽ മുട്ടിൽ ചെറിയ വേദനയുണ്ട്; നാಳೆ രാവിലെ 10:30-ന് ഡോ. മേത്തയെ കാണാനുണ്ട്.",
-    why: "ആരോഗ്യ വിവരം · നാളെ രാവിലെ ക്ലിനിക് സന്ദർശനം നിശ്ചയിച്ചിട്ടുണ്ട്.",
-    questions: [
-      "ഇന്ന് മുട്ടുവേദനയ്ക്ക് കുറവുണ്ടോ?",
-      "നാളെ 10:30-ന് ക്ലിനിക്കിൽ പോകാൻ ആരെങ്കിലും കൂടെ വേണോ?",
-      "രാവിലത്തെ മരുന്നുകൾ തീരാറായിട്ടുണ്ടോ?",
-    ],
-  },
-  "pa-IN": {
-    translatedNote:
-      "ਮੰਗਲਵਾਰ ਤੋਂ ਗੋਡੇ ਵਿੱਚ ਹਲਕਾ ਦਰਦ ਹੈ; ਕੱਲ੍ਹ ਸਵੇਰੇ 10:30 ਵਜੇ ਡਾ. ਮਹਿਤਾ ਨਾਲ ਮੁਲਾਕਾਤ ਹੈ।",
-    why: "ਸਿਹਤ ਜਾਣਕਾਰੀ · ਕੱਲ੍ਹ ਸਵੇਰੇ ਕਲੀਨਿਕ ਜਾਣ ਦਾ ਸਮਾਂ ਤੈਅ ਹੈ।",
-    questions: [
-      "ਅੱਜ ਗੋਡੇ ਦਾ ਦਰਦ ਕਿਵੇਂ ਮਹਿਸੂਸ ਹੋ ਰਿਹਾ ਹੈ?",
-      "ਕੀ ਕੱਲ੍ਹ 10:30 ਵਜੇ ਕਲੀਨਿਕ ਜਾਣ ਲਈ ਕਿਸੇ ਦੀ ਮਦਦ ਚਾਹੀਦੀ ਹੈ?",
-      "ਕੀ ਸਵੇਰ ਦੀਆਂ ਦਵਾਈਆਂ ਹਾਲੇ ਮੌਜੂਦ ਹਨ?",
-    ],
-  },
-  "od-IN": {
-    translatedNote:
-      "ମଙ୍ଗଳବାରଠାରୁ ଆଣ୍ଠୁରେ ହାଲୁକା ଯନ୍ତ୍ରଣା ହେଉଛି; ଆସନ୍ତାକାଲି ସକାଳ ୧୦:୩୦ରେ ଡାକ୍ତର ମେହତାଙ୍କ ସହ ସାକ୍ଷାତ ଅଛି।",
-    why: "ସ୍ୱାସ୍ଥ୍ୟ ସୂଚନା · ଆସନ୍ତାକାଲି ସକାଳେ କ୍ଲିନିକ୍ ଯିବାର ସମୟ ସ୍ଥିର ହୋଇଛି।",
-    questions: [
-      "ଆଜି ଆଣ୍ଠୁ ଯନ୍ତ୍ରଣା କେମିତି ଅଛି?",
-      "କାଲି ୧୦:୩୦ରେ କ୍ଲିନିକ୍ ଯିବାକୁ ସାହାଯ୍ୟ ଦରକାର କି?",
-      "ସକାଳ ଔଷଧ ସବୁ ଠିକ୍ ଭାବରେ ଅଛି ତ?",
-    ],
-  },
-};
-
 export function LandingWorkspace() {
   const router = useRouter();
   const [health, setHealth] = useState<HealthStatus | null>(null);
   const [previewLang, setPreviewLang] = useState("en-IN");
+  const [previewPlaying, setPreviewPlaying] = useState<"original" | "translated" | null>(null);
+  const [previewLoading, setPreviewLoading] = useState<"original" | "translated" | null>(null);
+  const [previewProgress, setPreviewProgress] = useState(0);
+  const [previewEngineLabel, setPreviewEngineLabel] = useState<string | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const previewAudioRef = useRef<HTMLAudioElement | null>(null);
+  const previewBlobCacheRef = useRef<Map<string, string>>(new Map());
   const [demoLoading, setDemoLoading] = useState(false);
   const [demoError, setDemoError] = useState<string | null>(null);
   const [showMicCheck, setShowMicCheck] = useState(false);
@@ -211,6 +105,138 @@ export function LandingWorkspace() {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    const cache = previewBlobCacheRef.current;
+    return () => {
+      previewAudioRef.current?.pause();
+      previewAudioRef.current = null;
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+      for (const objectUrl of cache.values()) {
+        URL.revokeObjectURL(objectUrl);
+      }
+      cache.clear();
+    };
+  }, []);
+
+  const stopPreviewPlayback = () => {
+    if (previewAudioRef.current) {
+      previewAudioRef.current.pause();
+      previewAudioRef.current.currentTime = 0;
+    }
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    setPreviewPlaying(null);
+    setPreviewLoading(null);
+    setPreviewProgress(0);
+  };
+
+  const playWithSpeechFallback = (
+    kind: "original" | "translated",
+    text: string,
+    langCode: string,
+    reason?: string
+  ) => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      setPreviewPlaying(null);
+      setPreviewLoading(null);
+      setPreviewError(
+        reason || "Audio preview requires GEMINI_API_KEY or browser speech support."
+      );
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = langCode;
+    utter.rate = kind === "original" ? 0.92 : 0.98;
+    const voices = window.speechSynthesis.getVoices();
+    const shortCode = langCode.split("-")[0]?.toLowerCase();
+    const matchingVoice =
+      voices.find((v) => v.lang.toLowerCase() === langCode.toLowerCase()) ??
+      voices.find((v) => v.lang.toLowerCase().startsWith(shortCode || ""));
+    if (matchingVoice) utter.voice = matchingVoice;
+
+    utter.onend = () => {
+      setPreviewPlaying(null);
+      setPreviewProgress(0);
+    };
+    utter.onerror = () => {
+      setPreviewPlaying(null);
+      setPreviewProgress(0);
+      setPreviewError("Could not play browser speech on this device.");
+    };
+
+    setPreviewLoading(null);
+    setPreviewPlaying(kind);
+    setPreviewProgress(100);
+    setPreviewEngineLabel("Browser voice preview (connect GEMINI_API_KEY for studio audio)");
+    window.speechSynthesis.speak(utter);
+  };
+
+  const handleTogglePreviewAudio = async (kind: "original" | "translated") => {
+    const wasSame = previewPlaying === kind;
+    stopPreviewPlayback();
+    setPreviewError(null);
+    if (wasSame) return;
+
+    const targetLang = kind === "original" ? PREVIEW_ORIGINAL_LANGUAGE : previewLang;
+    const text =
+      kind === "original"
+        ? PREVIEW_ORIGINAL_TEXT
+        : (PREVIEW_SAMPLES[targetLang]?.translatedNote ??
+            PREVIEW_SAMPLES["en-IN"].translatedNote);
+    const cacheKey = `${kind}:${targetLang}`;
+
+    try {
+      setPreviewLoading(kind);
+      let objectUrl = previewBlobCacheRef.current.get(cacheKey);
+      let sourceLabel = "Gemini TTS studio audio";
+
+      if (!objectUrl) {
+        const res = await fetch(
+          `/api/preview-audio?kind=${kind}&lang=${encodeURIComponent(targetLang)}`
+        );
+        if (!res.ok) {
+          playWithSpeechFallback(kind, text, targetLang);
+          return;
+        }
+        const headerModel = res.headers.get("X-Aangan-Audio-Source");
+        if (headerModel && headerModel !== "gemini-cache") {
+          sourceLabel = `Gemini TTS (${headerModel})`;
+        }
+        const blob = await res.blob();
+        objectUrl = URL.createObjectURL(blob);
+        previewBlobCacheRef.current.set(cacheKey, objectUrl);
+      }
+
+      const audio = new Audio(objectUrl);
+      previewAudioRef.current = audio;
+      audio.ontimeupdate = () => {
+        if (Number.isFinite(audio.duration) && audio.duration > 0) {
+          setPreviewProgress((audio.currentTime / audio.duration) * 100);
+        }
+      };
+      audio.onended = () => {
+        setPreviewPlaying(null);
+        setPreviewProgress(0);
+      };
+      audio.onerror = () => {
+        previewBlobCacheRef.current.delete(cacheKey);
+        playWithSpeechFallback(kind, text, targetLang);
+      };
+
+      await audio.play();
+      setPreviewLoading(null);
+      setPreviewPlaying(kind);
+      setPreviewEngineLabel(sourceLabel);
+    } catch {
+      playWithSpeechFallback(kind, text, targetLang);
+    }
+  };
 
   const handleLaunchDemo = async () => {
     setDemoLoading(true);
@@ -484,7 +510,11 @@ export function LandingWorkspace() {
             <select
               aria-label="Preview listener language"
               value={previewLang}
-              onChange={(e) => setPreviewLang(e.target.value)}
+              onChange={(e) => {
+                stopPreviewPlayback();
+                setPreviewError(null);
+                setPreviewLang(e.target.value);
+              }}
               className="h-8 rounded-lg border border-[#E6E2DA] bg-[#FAF9F6] px-2 text-xs font-medium text-[#141413] focus:border-[#C84B24] focus:outline-none"
             >
               {AANGAN_LANGUAGES.map((lang) => (
@@ -495,14 +525,100 @@ export function LandingWorkspace() {
             </select>
           </div>
 
-          <div className="mt-4 rounded-xl border border-[#F0EDE6] bg-[#FAF9F6] p-3.5">
-            <div className="flex items-center justify-between text-[11px] text-[#6B6862]">
-              <span>Spoken by Nani · Hindi (18s)</span>
-              <span>Translated preview</span>
+          <div className="mt-4 space-y-3 rounded-xl border border-[#F0EDE6] bg-[#FAF9F6] p-3.5">
+            <div>
+              <div className="flex items-center justify-between text-[11px] text-[#6B6862]">
+                <span>Spoken by Nani · Hindi (Original)</span>
+                <span>18s</span>
+              </div>
+              <p className="mt-1 text-sm leading-relaxed text-[#141413]">
+                &ldquo;{PREVIEW_ORIGINAL_TEXT}&rdquo;
+              </p>
             </div>
-            <p className="mt-1.5 text-sm leading-relaxed text-[#141413]">
-              &ldquo;{previewSample.translatedNote}&rdquo;
-            </p>
+
+            {previewLang !== PREVIEW_ORIGINAL_LANGUAGE && (
+              <div className="border-t border-[#EAE5DC] pt-3">
+                <div className="flex items-center justify-between text-[11px] text-[#1E6B43]">
+                  <span className="font-medium">
+                    Translated · {getLanguageDisplayName(previewLang)}
+                  </span>
+                </div>
+                <p className="mt-1 text-sm font-medium leading-relaxed text-[#141413]">
+                  &ldquo;{previewSample.translatedNote}&rdquo;
+                </p>
+              </div>
+            )}
+
+            {/* Real Play Original + Play Translated Audio Controls */}
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => void handleTogglePreviewAudio("original")}
+                disabled={previewLoading !== null && previewLoading !== "original"}
+                className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors disabled:opacity-60 ${
+                  previewPlaying === "original"
+                    ? "border-[#141413] bg-[#141413] text-white"
+                    : "border-[#E6E2DA] bg-white text-[#141413] hover:bg-[#F2EFE9]"
+                }`}
+              >
+                {previewPlaying === "original" ? (
+                  <PauseIcon className="h-3 w-3" />
+                ) : (
+                  <PlayIcon className="h-3 w-3" />
+                )}
+                <span>
+                  {previewLoading === "original"
+                    ? "Loading…"
+                    : previewPlaying === "original"
+                      ? "Stop Original"
+                      : "Play Original (Hindi)"}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void handleTogglePreviewAudio("translated")}
+                disabled={previewLoading !== null && previewLoading !== "translated"}
+                className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-white transition-colors disabled:opacity-60 ${
+                  previewPlaying === "translated"
+                    ? "bg-[#141413] hover:bg-[#2B2B29]"
+                    : "bg-[#1E6B43] hover:bg-[#175434]"
+                }`}
+              >
+                {previewPlaying === "translated" ? (
+                  <PauseIcon className="h-3 w-3" />
+                ) : (
+                  <PlayIcon className="h-3 w-3" />
+                )}
+                <span>
+                  {previewLoading === "translated"
+                    ? "Loading…"
+                    : previewPlaying === "translated"
+                      ? "Stop Translated"
+                      : `Play Translated (${getLanguageDisplayName(previewLang)})`}
+                </span>
+              </button>
+            </div>
+
+            {previewPlaying && (
+              <div className="space-y-1">
+                <div className="h-1 w-full overflow-hidden rounded-full bg-[#E6E2DA]">
+                  <div
+                    className={`h-full rounded-full transition-[width] duration-150 ${
+                      previewPlaying === "translated" ? "bg-[#1E6B43]" : "bg-[#C84B24]"
+                    }`}
+                    style={{ width: `${Math.max(8, previewProgress)}%` }}
+                  />
+                </div>
+                {previewEngineLabel && (
+                  <p className="text-[10px] text-[#6B6862]">{previewEngineLabel}</p>
+                )}
+              </div>
+            )}
+
+            {previewError && (
+              <p className="text-[11px] text-red-700">{previewError}</p>
+            )}
           </div>
 
           <p className="mt-4 text-xs font-medium text-[#6B6862]">
@@ -576,7 +692,11 @@ export function LandingWorkspace() {
                 <button
                   key={lang.code}
                   type="button"
-                  onClick={() => setPreviewLang(lang.code)}
+                  onClick={() => {
+                    stopPreviewPlayback();
+                    setPreviewError(null);
+                    setPreviewLang(lang.code);
+                  }}
                   className={`rounded-full px-2.5 py-1 text-xs transition-colors ${
                     active
                       ? "bg-[#141413] font-medium text-white"
